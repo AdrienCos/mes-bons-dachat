@@ -1,5 +1,6 @@
 package io.cosson.bonsdachat
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,13 +30,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.getSelectedDate
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -54,19 +59,24 @@ fun VoucherScreen(
     onBack: () -> Unit,
 ) {
     var number by rememberSaveable { mutableStateOf((original?.voucher?.number ?: reading?.number).orEmpty()) }
-    var initial by rememberSaveable {
-        mutableStateOf((original?.voucher?.initialCents ?: reading?.initialCents)?.let(::formatForInput).orEmpty())
-    }
+    val initial = rememberSaveable { mutableStateOf(original?.voucher?.initialCents ?: reading?.initialCents) }
     var expiry by rememberSaveable { mutableStateOf(original?.voucher?.expiry ?: reading?.expiry) }
-    var balance by rememberSaveable { mutableStateOf("") }
+    val balance = rememberSaveable { mutableStateOf<Long?>(null) }
+    var typedAmount by remember { mutableStateOf<MutableState<Long?>?>(null) }
     var saveRefused by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var confirmingNumber by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
     val spentCents = original?.spentCents ?: 0
-    val check = checkVoucher(number, initial, expiry, balance, alreadySpentCents = spentCents)
+    val check = checkVoucher(number, initial.value, expiry, balance.value, alreadySpentCents = spentCents)
     val error = (check as? VoucherCheck.Refused)?.error?.takeIf { saveRefused }
+
+    val focusManager = LocalFocusManager.current
+    val onAmountFocus = { amount: MutableState<Long?>, focused: Boolean ->
+        if (focused) typedAmount = amount else if (typedAmount === amount) typedAmount = null
+    }
+    BackHandler(enabled = typedAmount != null) { focusManager.clearFocus() }
 
     val save = dropUnlessResumed {
         if (check is VoucherCheck.Accepted) {
@@ -118,6 +128,7 @@ fun VoucherScreen(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+                typedAmount?.let { Numpad(it) }
                 BottomButton(
                     text = stringResource(R.string.save),
                     onClick = {
@@ -151,24 +162,26 @@ fun VoucherScreen(
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.number_label)) },
                 isError = error in setOf(VoucherError.NUMBER_MISSING, VoucherError.NUMBER_NOT_DIGITS),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
             )
             AmountField(
-                value = initial,
-                onValueChange = { initial = it },
+                cents = initial.value,
                 label = stringResource(R.string.initial_label),
                 isError = error in setOf(
                     VoucherError.INITIAL_MISSING,
-                    VoucherError.INITIAL_UNREADABLE,
                     VoucherError.INITIAL_NOT_POSITIVE,
                     VoucherError.INITIAL_BELOW_SPENT,
                 ),
+                onFocusChange = { onAmountFocus(initial, it) },
             )
             if (spentCents > 0) {
                 Text(stringResource(R.string.already_spent, formatEuros(spentCents)))
             }
             OutlinedButton(
-                onClick = { pickingDate = true },
+                onClick = {
+                    focusManager.clearFocus()
+                    pickingDate = true
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp),
@@ -182,14 +195,10 @@ fun VoucherScreen(
             }
             if (original == null) {
                 AmountField(
-                    value = balance,
-                    onValueChange = { balance = it },
+                    cents = balance.value,
                     label = stringResource(R.string.balance_label),
-                    isError = error in setOf(
-                        VoucherError.BALANCE_UNREADABLE,
-                        VoucherError.BALANCE_NOT_POSITIVE,
-                        VoucherError.BALANCE_ABOVE_INITIAL,
-                    ),
+                    isError = error == VoucherError.BALANCE_ABOVE_INITIAL,
+                    onFocusChange = { onAmountFocus(balance, it) },
                 )
             }
         }
@@ -275,20 +284,6 @@ private fun ReadingNotice(reading: VoucherReading) {
             )
         }
     }
-}
-
-@Composable
-private fun AmountField(value: String, onValueChange: (String) -> Unit, label: String, isError: Boolean) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(label) },
-        suffix = { Text("€") },
-        isError = isError,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
