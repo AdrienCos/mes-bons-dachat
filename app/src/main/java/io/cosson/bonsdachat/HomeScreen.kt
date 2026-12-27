@@ -1,5 +1,6 @@
 package io.cosson.bonsdachat
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,14 +12,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,10 +38,12 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
 @Composable
-fun HomeScreen(state: HomeState, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
+fun HomeScreen(state: HomeState, onImport: () -> Unit, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        bottomBar = { BottomButton(stringResource(R.string.add_voucher), onClick = onAdd) },
+        bottomBar = { BottomButton(stringResource(R.string.add_voucher), onClick = { choosing = true }) },
     ) { insets ->
         LazyColumn(Modifier.padding(insets)) {
             item { Total(state.totalCents) }
@@ -59,6 +68,41 @@ fun HomeScreen(state: HomeState, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
             }
         }
     }
+
+    if (choosing) {
+        AddSheet(
+            onImport = {
+                choosing = false
+                onImport()
+            },
+            onAdd = {
+                choosing = false
+                onAdd()
+            },
+            onDismiss = { choosing = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddSheet(onImport: () -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        SheetChoice(R.string.import_pdf, onImport)
+        SheetChoice(R.string.enter_by_hand, onAdd)
+    }
+}
+
+@Composable
+private fun SheetChoice(@StringRes text: Int, onClick: () -> Unit) {
+    Text(
+        text = stringResource(text),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+        style = MaterialTheme.typography.titleLarge,
+    )
 }
 
 @Composable

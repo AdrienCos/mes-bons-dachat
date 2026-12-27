@@ -2,8 +2,8 @@
 
 Android app to track supermarket purchase vouchers. It is made for one person
 and one phone (Pixel 8, Android 16), has a French interface, and never uses the
-network. Vouchers are added by hand; the home screen shows their balances and
-expiry dates.
+network. Vouchers are added from their PDF or by hand; the home screen shows
+their balances and expiry dates.
 
 Never commit real vouchers or their PDFs: their numbers can be spent like cash.
 
@@ -78,3 +78,6 @@ The phone and the computer must be on the same network.
 
 `nix run .#emulator` starts a temporary Android 16 device. It needs `/dev/kvm`
 and downloads a large system image the first time.
+
+`nix run .#dummy-vouchers` writes fake vouchers to `dummy-vouchers/`, to test the
+PDF import: `adb push dummy-vouchers /sdcard/Download/`.

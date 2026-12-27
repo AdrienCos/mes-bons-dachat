@@ -37,13 +37,19 @@
         GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/${buildToolsVersion}/aapt2";
       };
 
-      # Kept out of the dev shell: the system image is a large download.
-      packages.${system}.emulator = pkgs.androidenv.emulateApp {
-        name = "emulator";
-        platformVersion = "36";
-        abiVersion = "x86_64";
-        systemImageType = "google_apis";
-        androidAvdFlags = "-d pixel_6";
+      packages.${system} = {
+        # Kept out of the dev shell: the system image is a large download.
+        emulator = pkgs.androidenv.emulateApp {
+          name = "emulator";
+          platformVersion = "36";
+          abiVersion = "x86_64";
+          systemImageType = "google_apis";
+          androidAvdFlags = "-d pixel_6";
+        };
+
+        dummy-vouchers = pkgs.writers.writePython3Bin "dummy-vouchers" {
+          libraries = [ pkgs.python3Packages.reportlab ];
+        } ./scripts/dummy_vouchers.py;
       };
     };
 }

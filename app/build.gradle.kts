@@ -65,6 +65,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.navigation.compose)
     implementation(libs.room.runtime)
+    implementation(libs.zxing.core)
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)

@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -40,22 +41,23 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import java.time.LocalDate
 
-/** Adds a voucher, or corrects [original] when there is one. */
+/** Adds a voucher, starting from the PDF [reading] if any, or corrects [original] when there is one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoucherScreen(
     original: VoucherWithTransactions?,
+    reading: VoucherReading?,
     others: List<VoucherWithTransactions>,
     onAdd: (voucher: Voucher, spentCents: Long) -> Unit,
     onUpdate: (Voucher) -> Unit,
     onDelete: (Voucher) -> Unit,
     onBack: () -> Unit,
 ) {
-    var number by rememberSaveable { mutableStateOf(original?.voucher?.number.orEmpty()) }
+    var number by rememberSaveable { mutableStateOf((original?.voucher?.number ?: reading?.number).orEmpty()) }
     var initial by rememberSaveable {
-        mutableStateOf(original?.voucher?.initialCents?.let(::formatForInput).orEmpty())
+        mutableStateOf((original?.voucher?.initialCents ?: reading?.initialCents)?.let(::formatForInput).orEmpty())
     }
-    var expiry by rememberSaveable { mutableStateOf(original?.voucher?.expiry) }
+    var expiry by rememberSaveable { mutableStateOf(original?.voucher?.expiry ?: reading?.expiry) }
     var balance by rememberSaveable { mutableStateOf("") }
     var saveRefused by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
@@ -142,6 +144,7 @@ fun VoucherScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            reading?.let { ReadingNotice(it) }
             OutlinedTextField(
                 value = number,
                 onValueChange = { number = it },
@@ -240,6 +243,37 @@ fun VoucherScreen(
                 TextButton(onClick = { confirmingDelete = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun ReadingNotice(reading: VoucherReading) {
+    val missing = listOfNotNull(
+        R.string.missing_number.takeIf { reading.number == null },
+        R.string.missing_initial.takeIf { reading.initialCents == null },
+        R.string.missing_expiry.takeIf { reading.expiry == null },
+    ).map { stringResource(it) }
+    val complete = missing.isEmpty()
+    Surface(
+        color = if (complete) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (reading.problem == ReadingProblem.NUMBERS_DIFFER) Text(stringResource(R.string.numbers_differ))
+            Text(
+                when {
+                    reading.problem == ReadingProblem.CANNOT_OPEN -> stringResource(R.string.pdf_cannot_open)
+                    complete -> stringResource(R.string.pdf_read)
+                    missing.size == 3 && reading.problem == null -> stringResource(R.string.pdf_nothing_read)
+                    else -> stringResource(R.string.pdf_partly_read, missing.joinToString())
+                },
+            )
+        }
     }
 }
 
