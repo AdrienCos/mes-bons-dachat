@@ -10,6 +10,7 @@ enum class VoucherError(@StringRes val message: Int) {
     INITIAL_NOT_POSITIVE(R.string.error_initial_not_positive),
     INITIAL_BELOW_SPENT(R.string.error_initial_below_spent),
     EXPIRY_MISSING(R.string.error_expiry_missing),
+    BALANCE_NOT_POSITIVE(R.string.error_balance_not_positive),
     BALANCE_ABOVE_INITIAL(R.string.error_balance_above_initial),
 }
 
@@ -39,6 +40,7 @@ fun checkVoucher(
         initialCents <= 0 -> VoucherError.INITIAL_NOT_POSITIVE
         initialCents < alreadySpentCents -> VoucherError.INITIAL_BELOW_SPENT
         expiry == null -> VoucherError.EXPIRY_MISSING
+        balanceCents != null && balanceCents <= 0 -> VoucherError.BALANCE_NOT_POSITIVE
         balanceCents != null && balanceCents > initialCents -> VoucherError.BALANCE_ABOVE_INITIAL
         else -> return VoucherCheck.Accepted(digits, initialCents, expiry, balanceCents ?: initialCents)
     }

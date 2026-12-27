@@ -55,6 +55,7 @@
     <string name="error_initial_not_positive">Le montant initial doit être supérieur à zéro.</string>
     <string name="error_initial_below_spent">Le montant initial ne peut pas être inférieur au montant déjà dépensé.</string>
     <string name="error_expiry_missing">Choisissez la date d’expiration.</string>
+    <string name="error_balance_not_positive">Le solde actuel doit être supérieur à zéro.</string>
     <string name="error_balance_above_initial">Le solde actuel ne peut pas dépasser le montant initial.</string>
     <string name="duplicate_title">Ce numéro est déjà enregistré</string>
     <string name="duplicate_text">Un bon avec ce numéro existe déjà. Son solde&#160;: %1$s. Sa date d’expiration&#160;: %2$s.</string>

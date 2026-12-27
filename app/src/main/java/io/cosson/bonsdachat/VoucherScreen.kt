@@ -197,7 +197,7 @@ fun VoucherScreen(
                 AmountField(
                     cents = balance.value,
                     label = stringResource(R.string.balance_label),
-                    isError = error == VoucherError.BALANCE_ABOVE_INITIAL,
+                    isError = error in setOf(VoucherError.BALANCE_NOT_POSITIVE, VoucherError.BALANCE_ABOVE_INITIAL),
                     onFocusChange = { onAmountFocus(balance, it) },
                 )
             }

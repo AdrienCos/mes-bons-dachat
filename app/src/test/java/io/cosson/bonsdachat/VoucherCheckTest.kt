@@ -39,6 +39,7 @@ class VoucherCheckTest {
             check(initial = 0) to VoucherError.INITIAL_NOT_POSITIVE,
             check(alreadySpentCents = 5001) to VoucherError.INITIAL_BELOW_SPENT,
             check(expiry = null) to VoucherError.EXPIRY_MISSING,
+            check(balance = 0) to VoucherError.BALANCE_NOT_POSITIVE,
             check(balance = 5001) to VoucherError.BALANCE_ABOVE_INITIAL,
         ).forEach { (check, error) -> assertEquals(VoucherCheck.Refused(error), check) }
     }
