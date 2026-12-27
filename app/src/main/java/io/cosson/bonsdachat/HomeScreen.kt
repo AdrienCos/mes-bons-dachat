@@ -18,8 +18,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,15 +41,28 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
 @Composable
-fun HomeScreen(state: HomeState, onImport: () -> Unit, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
+fun HomeScreen(
+    state: HomeState,
+    snackbar: SnackbarHostState,
+    onImport: () -> Unit,
+    onAdd: () -> Unit,
+    onOpen: (Long) -> Unit,
+) {
     var choosing by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        bottomBar = { BottomButton(stringResource(R.string.add_voucher), onClick = { choosing = true }) },
+        bottomBar = {
+            if (state.next == null) {
+                BottomButton(stringResource(R.string.add_voucher), onClick = { choosing = true })
+            } else {
+                BottomButton(stringResource(R.string.show_barcode), onClick = { onOpen(state.next.voucher.id) })
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { insets ->
         LazyColumn(Modifier.padding(insets)) {
-            item { Total(state.totalCents) }
+            item { Header(state.totalCents, onAdd = { choosing = true }) }
             state.next?.let { next ->
                 item { NextVoucher(next, state.today, onClick = { onOpen(next.voucher.id) }) }
             }
@@ -106,14 +122,25 @@ private fun SheetChoice(@StringRes text: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Total(totalCents: Long) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Text(
-            text = stringResource(R.string.home_total_label),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(text = formatEuros(totalCents), style = MaterialTheme.typography.displaySmall)
+private fun Header(totalCents: Long, onAdd: () -> Unit) {
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            Text(
+                text = stringResource(R.string.home_total_label),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(text = formatEuros(totalCents), style = MaterialTheme.typography.displaySmall)
+        }
+        TextButton(onClick = onAdd) {
+            Text(stringResource(R.string.add), style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 

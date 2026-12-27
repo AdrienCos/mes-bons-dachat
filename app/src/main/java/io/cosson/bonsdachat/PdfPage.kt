@@ -18,17 +18,19 @@ private const val LONGEST_SIDE_PIXELS = 2400f
 
 data class PdfPage(val text: String, val code128: Set<String>)
 
+fun readFirstPage(file: File): PdfPage = openFirstPage(file) { page ->
+    PdfPage(
+        text = page.textContents.joinToString("\n") { it.text },
+        code128 = decodeCode128(render(page)),
+    )
+}
+
+fun renderFirstPage(file: File): Bitmap = openFirstPage(file, ::render)
+
 /** Throws when the file is not a PDF, is damaged or needs a password. */
-fun readFirstPage(file: File): PdfPage =
+private fun <T> openFirstPage(file: File, block: (PdfRenderer.Page) -> T): T =
     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-        PdfRenderer(descriptor).use { pdf ->
-            pdf.openPage(0).use { page ->
-                PdfPage(
-                    text = page.textContents.joinToString("\n") { it.text },
-                    code128 = decodeCode128(render(page)),
-                )
-            }
-        }
+        PdfRenderer(descriptor).use { pdf -> pdf.openPage(0).use(block) }
     }
 
 private fun render(page: PdfRenderer.Page): Bitmap {

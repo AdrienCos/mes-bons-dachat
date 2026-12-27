@@ -26,13 +26,20 @@ interface VoucherDao {
     suspend fun insert(voucher: Voucher): Long
 
     @Insert
-    suspend fun insert(transaction: VoucherTransaction)
+    suspend fun insert(transaction: VoucherTransaction): Long
 
     @Update
     suspend fun update(voucher: Voucher)
 
     @Delete
     suspend fun delete(voucher: Voucher)
+
+    @Query("DELETE FROM transactions WHERE id = :id")
+    suspend fun deleteTransaction(id: Long)
+
+    /** Returns the id of the added transaction: deleting it undoes the mark. */
+    suspend fun markEmpty(item: VoucherWithTransactions, today: LocalDate): Long =
+        insert(VoucherTransaction(voucherId = item.voucher.id, spentCents = item.balanceCents, date = today))
 
     @Transaction
     suspend fun add(voucher: Voucher, spentCents: Long, today: LocalDate): Long {

@@ -1,15 +1,24 @@
 package io.cosson.bonsdachat
 
+import android.graphics.Bitmap
 import android.net.Uri
+import android.view.Window
+import android.view.WindowManager.LayoutParams
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +35,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 private object HomeRoute
+
+@Serializable
+private data class TillRoute(val id: Long)
+
+@Serializable
+private data class PdfRoute(val id: Long)
 
 @Serializable
 private data class ImportRoute(val uri: String)
@@ -61,6 +76,7 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
     val navController = rememberNavController()
     // Unlike a plain popBackStack(), a double tap cannot close the home screen too.
     val backToHome: () -> Unit = { navController.popBackStack(HomeRoute, inclusive = false) }
+    val backToTill: () -> Unit = { navController.popBackStack<TillRoute>(inclusive = false) }
     val import: (Uri) -> Unit = { uri ->
         navController.navigate(ImportRoute(uri.toString())) { popUpTo(HomeRoute) }
     }
@@ -71,14 +87,49 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
     NavHost(navController, startDestination = HomeRoute) {
         composable<HomeRoute> {
             val state by viewModel.home.collectAsStateWithLifecycle()
+            val emptied by viewModel.emptied.collectAsStateWithLifecycle()
+            val snackbar = remember { SnackbarHostState() }
+            val emptiedMessage = stringResource(R.string.marked_empty)
+            val undo = stringResource(R.string.cancel)
+            // Leaving this screen cancels the message, which is then shown again on return.
+            LaunchedEffect(emptied) {
+                val id = emptied ?: return@LaunchedEffect
+                val result = snackbar.showSnackbar(emptiedMessage, undo, duration = SnackbarDuration.Long)
+                if (result == SnackbarResult.ActionPerformed) viewModel.undoMarkEmpty(id)
+                viewModel.emptied.compareAndSet(id, null)
+            }
             state?.let { home ->
                 HomeScreen(
                     state = home,
+                    snackbar = snackbar,
                     onImport = { pdfPicker.launch(arrayOf("application/pdf")) },
                     onAdd = { navController.navigate(VoucherRoute()) { launchSingleTop = true } },
-                    onOpen = { navController.navigate(VoucherRoute(it)) { launchSingleTop = true } },
+                    onOpen = { navController.navigate(TillRoute(it)) { launchSingleTop = true } },
                 )
             }
+        }
+        composable<TillRoute> { entry ->
+            val id = entry.toRoute<TillRoute>().id
+            val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
+            vouchers?.find { it.voucher.id == id }?.let { item ->
+                TillScreen(
+                    item = item,
+                    hasPdf = remember { viewModel.hasPdf(id) },
+                    onEdit = { navController.navigate(VoucherRoute(id)) { launchSingleTop = true } },
+                    onOpenPdf = { navController.navigate(PdfRoute(id)) { launchSingleTop = true } },
+                    onMarkEmpty = {
+                        viewModel.markEmpty(item)
+                        backToHome()
+                    },
+                    onBack = backToHome,
+                )
+            }
+        }
+        composable<PdfRoute> { entry ->
+            val page by produceState<Result<Bitmap>?>(null) {
+                value = viewModel.pdfPage(entry.toRoute<PdfRoute>().id)
+            }
+            PdfScreen(page, onBack = backToTill)
         }
         composable<ImportRoute> { entry ->
             LaunchedEffect(Unit) {
@@ -106,13 +157,13 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                         },
                         onUpdate = {
                             viewModel.update(it)
-                            backToHome()
+                            backToTill()
                         },
                         onDelete = {
                             viewModel.delete(it)
                             backToHome()
                         },
-                        onBack = backToHome,
+                        onBack = if (route.id == null) backToHome else backToTill,
                     )
                 }
             }
@@ -132,6 +183,10 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
     val current by navController.currentBackStackEntryAsState()
     val uri = sharedPdf
     val destination = current?.destination
+    val window = LocalActivity.current?.window
+    val showsBarcode = destination?.hasRoute<TillRoute>() == true || destination?.hasRoute<PdfRoute>() == true
+    LaunchedEffect(showsBarcode) { window?.keepBright(showsBarcode) }
+
     // The destination is unknown at first: importing then could replace a form being restored.
     if (uri != null && destination != null) {
         val importShared = {
@@ -144,6 +199,14 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
             LaunchedEffect(uri) { importShared() }
         }
     }
+}
+
+/** Android ignores both settings while another app or the lock screen is in front. */
+private fun Window.keepBright(on: Boolean) {
+    attributes = attributes.apply {
+        screenBrightness = if (on) LayoutParams.BRIGHTNESS_OVERRIDE_FULL else LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    }
+    if (on) addFlags(LayoutParams.FLAG_KEEP_SCREEN_ON) else clearFlags(LayoutParams.FLAG_KEEP_SCREEN_ON)
 }
 
 @Composable
