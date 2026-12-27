@@ -1,0 +1,27 @@
+package io.cosson.bonsdachat
+
+import java.time.LocalDate
+
+data class HomeState(
+    val totalCents: Long,
+    val next: VoucherWithTransactions?,
+    val others: List<VoucherWithTransactions>,
+    val expired: List<VoucherWithTransactions>,
+    val emptyCount: Int,
+    val today: LocalDate,
+)
+
+fun homeState(vouchers: List<VoucherWithTransactions>, today: LocalDate): HomeState {
+    val (expired, usable) = vouchers
+        .filter { it.balanceCents > 0 }
+        .sortedWith(compareBy({ it.voucher.expiry }, { it.balanceCents }))
+        .partition { it.voucher.isExpired(today) }
+    return HomeState(
+        totalCents = usable.sumOf { it.balanceCents },
+        next = usable.firstOrNull(),
+        others = usable.drop(1),
+        expired = expired,
+        emptyCount = vouchers.count { it.balanceCents <= 0 },
+        today = today,
+    )
+}

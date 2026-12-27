@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = lightBars, navigationBarStyle = lightBars)
         setContent {
             BonsTheme {
-                HomeScreen(totalCents = 0)
+                BonsNavigation()
             }
         }
     }

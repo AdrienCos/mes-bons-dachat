@@ -2,7 +2,8 @@
 
 Android app to track supermarket purchase vouchers. It is made for one person
 and one phone (Pixel 8, Android 16), has a French interface, and never uses the
-network. For now it only shows an empty home screen.
+network. Vouchers are added by hand; the home screen shows their balances and
+expiry dates.
 
 Never commit real vouchers or their PDFs: their numbers can be spent like cash.
 
@@ -56,15 +57,8 @@ APK is unsigned and cannot be installed.
 ## Install with Obtainium
 
 [Obtainium](https://obtainium.imranr.dev) installs the app from the releases
-and offers each update. The repository is private, so it needs a token.
-
-1. On GitHub, create a
-   [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new)
-   with access to **only this repository** and the **Contents: Read-only**
-   repository permission. When it expires, updates stop until you replace it.
-2. In Obtainium, paste it in **Settings > Source-specific > GitHub access
-   token**.
-3. In **Add app**, enter `https://github.com/AdrienCos/mes-bons-dachat`.
+and offers each update: in **Add app**, enter
+`https://github.com/AdrienCos/mes-bons-dachat`.
 
 A debug build is signed with another key, so uninstall it first. This deletes
 its data.
