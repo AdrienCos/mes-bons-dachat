@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mes bons d’achat</string>
+    <string name="home_total_label">Total restant</string>
+    <string name="home_empty">Aucun bon pour le moment.</string>
+</resources>
