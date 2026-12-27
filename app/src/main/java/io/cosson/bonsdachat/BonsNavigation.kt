@@ -83,7 +83,10 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
         composable<ImportRoute> { entry ->
             LaunchedEffect(Unit) {
                 val reading = viewModel.importPdf(entry.toRoute<ImportRoute>().uri.toUri())
-                navController.navigate(VoucherRoute(reading)) { popUpTo(HomeRoute) }
+                // This screen stays composed for a moment after the user leaves it.
+                if (navController.currentBackStackEntry == entry) {
+                    navController.navigate(VoucherRoute(reading)) { popUpTo(HomeRoute) }
+                }
             }
             ImportScreen()
         }
