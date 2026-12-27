@@ -35,11 +35,12 @@ interface VoucherDao {
     suspend fun delete(voucher: Voucher)
 
     @Transaction
-    suspend fun add(voucher: Voucher, spentCents: Long, today: LocalDate) {
+    suspend fun add(voucher: Voucher, spentCents: Long, today: LocalDate): Long {
         val id = insert(voucher)
         if (spentCents > 0) {
             insert(VoucherTransaction(voucherId = id, spentCents = spentCents, date = today))
         }
+        return id
     }
 }
 
