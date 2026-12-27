@@ -26,6 +26,8 @@
     <string name="number_label">Numéro</string>
     <string name="initial_label">Montant initial</string>
     <string name="balance_label">Solde actuel, si déjà entamé (facultatif)</string>
+    <string name="double_zero">Double zéro</string>
+    <string name="delete_digit">Effacer le dernier chiffre</string>
     <string name="pick_expiry">Choisir la date d’expiration</string>
     <string name="already_spent">Déjà dépensé&#160;: %1$s</string>
     <string name="save">Enregistrer</string>
@@ -36,12 +38,9 @@
     <string name="error_number_missing">Saisissez le numéro du bon.</string>
     <string name="error_number_not_digits">Le numéro ne doit contenir que des chiffres.</string>
     <string name="error_initial_missing">Saisissez le montant initial.</string>
-    <string name="error_initial_unreadable">Le montant initial n’est pas valide. Exemple&#160;: 12,50</string>
     <string name="error_initial_not_positive">Le montant initial doit être supérieur à zéro.</string>
     <string name="error_initial_below_spent">Le montant initial ne peut pas être inférieur au montant déjà dépensé.</string>
     <string name="error_expiry_missing">Choisissez la date d’expiration.</string>
-    <string name="error_balance_unreadable">Le solde actuel n’est pas valide. Exemple&#160;: 12,50</string>
-    <string name="error_balance_not_positive">Le solde actuel doit être supérieur à zéro.</string>
     <string name="error_balance_above_initial">Le solde actuel ne peut pas dépasser le montant initial.</string>
     <string name="duplicate_title">Ce numéro est déjà enregistré</string>
     <string name="duplicate_text">Un bon avec ce numéro existe déjà. Son solde&#160;: %1$s. Sa date d’expiration&#160;: %2$s.</string>
