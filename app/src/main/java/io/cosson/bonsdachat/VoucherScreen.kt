@@ -224,7 +224,12 @@ fun VoucherScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { onDelete(original.voucher) }) {
+                TextButton(
+                    onClick = {
+                        confirmingDelete = false
+                        onDelete(original.voucher)
+                    },
+                ) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
