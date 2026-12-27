@@ -1,0 +1,107 @@
+package io.cosson.bonsdachat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.dropUnlessResumed
+
+@Composable
+fun TillScreen(
+    item: VoucherWithTransactions,
+    hasPdf: Boolean,
+    onEdit: () -> Unit,
+    onOpenPdf: () -> Unit,
+    onMarkEmpty: () -> Unit,
+    onBack: () -> Unit,
+) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+
+    WhiteScreen(
+        title = "",
+        onBack = onBack,
+        actions = { TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) } },
+        bottomBar = {
+            // Ignores the second half of a double tap on the home screen button, which is at the same place.
+            BottomButton(stringResource(R.string.mark_empty), onClick = dropUnlessResumed { confirming = true })
+        },
+    ) { insets ->
+        Column(
+            modifier = Modifier
+                .padding(insets)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Barcode(item.voucher.number)
+            Text(
+                text = item.voucher.number.chunked(4).joinToString(" "),
+                modifier = Modifier.padding(horizontal = 20.dp),
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+            )
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(stringResource(R.string.balance_left), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = formatEuros(item.balanceCents),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 72.sp),
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 1.2.em,
+                    maxLines = 1,
+                )
+            }
+            if (hasPdf) {
+                OutlinedButton(onClick = onOpenPdf) { Text(stringResource(R.string.open_pdf)) }
+            }
+        }
+    }
+
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.mark_empty_title)) },
+            text = {
+                Text(
+                    text = stringResource(R.string.mark_empty_text, formatEuros(item.balanceCents)),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirming = false
+                        onMarkEmpty()
+                    },
+                ) {
+                    Text(stringResource(R.string.mark_empty_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}

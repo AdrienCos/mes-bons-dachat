@@ -1,6 +1,7 @@
 package io.cosson.bonsdachat
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,6 +37,9 @@ class VouchersViewModel(application: Application) : AndroidViewModel(application
     /** A PDF shared by another app, until its import starts. */
     val sharedPdf = MutableStateFlow<Uri?>(null)
 
+    /** The id of the last transaction that emptied a voucher, while it can be undone. */
+    val emptied = MutableStateFlow<Long?>(null)
+
     /** Null until loaded. */
     val vouchers = dao.all().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
@@ -69,6 +73,19 @@ class VouchersViewModel(application: Application) : AndroidViewModel(application
             withContext(Dispatchers.IO) { pdfs.delete(voucher.id) }
         }
     }
+
+    fun markEmpty(item: VoucherWithTransactions) {
+        viewModelScope.launch { emptied.value = dao.markEmpty(item, LocalDate.now()) }
+    }
+
+    fun undoMarkEmpty(transactionId: Long) {
+        viewModelScope.launch { dao.deleteTransaction(transactionId) }
+    }
+
+    fun hasPdf(voucherId: Long): Boolean = pdfs.file(voucherId).exists()
+
+    suspend fun pdfPage(voucherId: Long): Result<Bitmap> =
+        withContext(Dispatchers.IO) { runCatching { renderFirstPage(pdfs.file(voucherId)) } }
 
     private suspend fun <T> withPendingPdf(block: suspend () -> T): T =
         pendingPdfLock.withLock { withContext(Dispatchers.IO) { block() } }

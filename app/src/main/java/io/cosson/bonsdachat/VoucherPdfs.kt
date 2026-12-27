@@ -34,5 +34,5 @@ class VoucherPdfs(private val context: Context) {
         file(voucherId).delete()
     }
 
-    private fun file(voucherId: Long) = File(directory, "$voucherId.pdf")
+    fun file(voucherId: Long) = File(directory, "$voucherId.pdf")
 }

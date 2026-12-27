@@ -50,4 +50,22 @@ class BonsDatabaseTest {
             assertEquals(emptyList<VoucherWithTransactions>(), dao.all().first())
         }
     }
+
+    @Test
+    fun `undoing an empty mark restores the exact balance`() {
+        val today = LocalDate.of(2026, 6, 15)
+        withDatabase { dao ->
+            for (spentCents in listOf(0L, 1234L)) {
+                val id = dao.add(Voucher(number = "18", initialCents = 5000, expiry = today), spentCents, today)
+                suspend fun saved() = dao.all().first().single { it.voucher.id == id }
+                val before = saved()
+
+                val transactionId = dao.markEmpty(before, today)
+                assertEquals(0L, saved().balanceCents)
+
+                dao.deleteTransaction(transactionId)
+                assertEquals(before, saved())
+            }
+        }
+    }
 }
