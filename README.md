@@ -27,6 +27,47 @@ inside this shell.
 ./gradlew lintDebug           # app/build/reports/lint-results-debug.html
 ```
 
+## Releases
+
+Every push to `main` that passes the build publishes a GitHub release with one
+signed APK, unless it only changes Markdown files. The version code is the
+number of commits on `main`, and commit 42 becomes version `0.1.42` with tag
+`v0.1.42`. Never rewrite the history of `main`: a lower number is an update
+that Android refuses.
+
+The release job reads two repository secrets:
+
+- `RELEASE_KEYSTORE_BASE64`: a PKCS12 keystore, base64 encoded, whose key has
+  the alias `release`.
+- `RELEASE_KEYSTORE_PASSWORD`: the password of both the keystore and the key.
+
+**Keep a copy of the keystore and its password outside GitHub**, which never
+shows a secret again. Android only accepts an update signed with the same key.
+If the key is lost, the app can only be replaced by uninstalling it, which
+deletes its data.
+
+To sign a release locally, set `RELEASE_KEYSTORE_FILE` to the path of a
+keystore and `RELEASE_KEYSTORE_PASSWORD`, then run
+`./gradlew --no-configuration-cache assembleRelease`; the flag keeps the
+password out of Gradle's cache on disk. Without these variables, the release
+APK is unsigned and cannot be installed.
+
+## Install with Obtainium
+
+[Obtainium](https://obtainium.imranr.dev) installs the app from the releases
+and offers each update. The repository is private, so it needs a token.
+
+1. On GitHub, create a
+   [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new)
+   with access to **only this repository** and the **Contents: Read-only**
+   repository permission. When it expires, updates stop until you replace it.
+2. In Obtainium, paste it in **Settings > Source-specific > GitHub access
+   token**.
+3. In **Add app**, enter `https://github.com/AdrienCos/mes-bons-dachat`.
+
+A debug build is signed with another key, so uninstall it first. This deletes
+its data.
+
 ## Install on a phone over Wi-Fi
 
 The phone and the computer must be on the same network.

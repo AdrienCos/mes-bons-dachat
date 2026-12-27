@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A voucher with a notch on each side and barcode bars cut out of it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M32,36H76a4,4 0,0 1,4 4V50a4,4 0,0 0,0 8V68a4,4 0,0 1,-4 4H32a4,4 0,0 1,-4 -4V58a4,4 0,0 0,0 -8V40a4,4 0,0 1,4 -4ZM37,43h3v22h-3ZM42,43h2v22h-2ZM46,43h4v22h-4ZM52,43h2v22h-2ZM56,43h2v22h-2ZM60,43h4v22h-4ZM66,43h2v22h-2ZM69,43h2v22h-2Z" />
+</vector>
