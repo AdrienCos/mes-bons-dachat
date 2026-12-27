@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore: ['**.md']
 
 permissions:
   contents: read
@@ -29,3 +30,52 @@ jobs:
           key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}
           restore-keys: gradle-
       - run: nix develop -c ./gradlew assembleDebug testDebugUnitTest lintDebug
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    # One at a time, so that two releases never take the same number.
+    concurrency: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-tags: true
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      # Restore only, so nothing from the signing job is ever cached.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}
+          restore-keys: gradle-
+      - name: Build the signed APK
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        # The configuration cache would write the password to disk.
+        run: |
+          : "${RELEASE_KEYSTORE_BASE64:?is not set}" "${RELEASE_KEYSTORE_PASSWORD:?is not set}"
+          RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
+          month="$(TZ=Europe/Paris date +%Y.%-m)"
+          last="$(git tag --list "v$month.*" | cut -d. -f3 | sort -n | tail -n 1)"
+          RELEASE_VERSION="$month.$((last + 1))"
+          export RELEASE_KEYSTORE_FILE RELEASE_VERSION
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RELEASE_KEYSTORE_FILE"
+          nix develop -c ./gradlew --no-configuration-cache assembleRelease
+      - name: Check the signature
+        shell: nix develop -c bash -e {0}
+        run: '"$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk'
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -er '.elements[0].versionName' app/build/outputs/apk/release/output-metadata.json)"
+          apk="$RUNNER_TEMP/mes-bons-dachat-$version.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          gh release create "v$version" "$apk" --target "$GITHUB_SHA" --title "$version" --notes ''
