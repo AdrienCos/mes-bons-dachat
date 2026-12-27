@@ -31,6 +31,8 @@
         ];
         JAVA_HOME = pkgs.jdk21.home;
         ANDROID_HOME = sdkRoot;
+        # Gradle fails if an inherited value differs from ANDROID_HOME.
+        ANDROID_SDK_ROOT = sdkRoot;
         # The aapt2 that Gradle downloads from Maven does not run on NixOS.
         GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/${buildToolsVersion}/aapt2";
       };
