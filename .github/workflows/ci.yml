@@ -34,6 +34,8 @@ jobs:
   release:
     if: github.event_name == 'push'
     needs: build
+    # One at a time, so that two releases never take the same number.
+    concurrency: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -42,8 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The version code is the number of commits.
-          fetch-depth: 0
+          fetch-tags: true
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       # Restore only, so nothing from the signing job is ever cached.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -61,8 +62,10 @@ jobs:
         run: |
           : "${RELEASE_KEYSTORE_BASE64:?is not set}" "${RELEASE_KEYSTORE_PASSWORD:?is not set}"
           RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
-          VERSION_CODE="$(git rev-list --count HEAD)"
-          export RELEASE_KEYSTORE_FILE VERSION_CODE
+          month="$(TZ=Europe/Paris date +%Y.%-m)"
+          last="$(git tag --list "v$month.*" | cut -d. -f3 | sort -n | tail -n 1)"
+          RELEASE_VERSION="$month.$((last + 1))"
+          export RELEASE_KEYSTORE_FILE RELEASE_VERSION
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RELEASE_KEYSTORE_FILE"
           nix develop -c ./gradlew --no-configuration-cache assembleRelease
       - name: Check the signature

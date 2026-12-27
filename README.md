@@ -30,10 +30,11 @@ inside this shell.
 ## Releases
 
 Every push to `main` that passes the build publishes a GitHub release with one
-signed APK, unless it only changes Markdown files. The version code is the
-number of commits on `main`, and commit 42 becomes version `0.1.42` with tag
-`v0.1.42`. Never rewrite the history of `main`: a lower number is an update
-that Android refuses.
+signed APK, unless it only changes Markdown files. Versions are
+`YEAR.MONTH.COUNTER`, in Paris time: `2026.12.1`, `2026.12.2`, then `2027.1.1`.
+The counter is one more than the highest release tag of the month, such as
+`v2026.12.1`. Do not delete the latest release tag of the current month, or its
+number would be reused.
 
 The release job reads two repository secrets:
 

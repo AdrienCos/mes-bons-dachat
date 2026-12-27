@@ -4,6 +4,14 @@ plugins {
 }
 
 val releaseKeystore: String? = System.getenv("RELEASE_KEYSTORE_FILE")
+val releaseVersion: String? = System.getenv("RELEASE_VERSION")
+
+// 2026.12.1 becomes 202612001.
+fun versionCodeOf(version: String): Int {
+    val (year, month, counter) = version.split(".").map(String::toInt)
+    require(counter in 1..999) { "Release counter out of range 1-999: $version" }
+    return year * 100_000 + month * 1_000 + counter
+}
 
 android {
     namespace = "io.cosson.bonsdachat"
@@ -15,8 +23,8 @@ android {
         applicationId = "io.cosson.bonsdachat"
         minSdk = 35
         targetSdk = 37
-        versionCode = System.getenv("VERSION_CODE")?.toInt() ?: 1
-        versionName = "0.1.$versionCode"
+        versionCode = releaseVersion?.let(::versionCodeOf) ?: 1
+        versionName = releaseVersion ?: "dev"
     }
 
     signingConfigs {
