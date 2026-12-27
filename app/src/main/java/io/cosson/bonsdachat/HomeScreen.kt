@@ -1,35 +1,150 @@
 package io.cosson.bonsdachat
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
 
 @Composable
-fun HomeScreen(totalCents: Long) {
-    Scaffold(Modifier.fillMaxSize()) { insets ->
-        Column(Modifier.padding(insets).padding(horizontal = 20.dp, vertical = 8.dp)) {
-            Text(
-                text = stringResource(R.string.home_total_label),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = formatEuros(totalCents),
-                style = MaterialTheme.typography.displaySmall,
-            )
-            Text(
-                text = stringResource(R.string.home_empty),
-                modifier = Modifier.padding(top = 32.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+fun HomeScreen(state: HomeState, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        bottomBar = { BottomButton(stringResource(R.string.add_voucher), onClick = onAdd) },
+    ) { insets ->
+        LazyColumn(Modifier.padding(insets)) {
+            item { Total(state.totalCents) }
+            state.next?.let { next ->
+                item { NextVoucher(next, state.today, onClick = { onOpen(next.voucher.id) }) }
+            }
+            if (state.next == null && state.expired.isEmpty()) {
+                item { SecondaryText(stringResource(R.string.home_empty)) }
+            }
+            if (state.others.isNotEmpty()) {
+                item { SecondaryText(stringResource(R.string.home_others_label)) }
+            }
+            items(state.others + state.expired, key = { it.voucher.id }) {
+                VoucherRow(it, state.today, onClick = { onOpen(it.voucher.id) })
+            }
+            if (state.emptyCount > 0) {
+                item {
+                    SecondaryText(
+                        pluralStringResource(R.plurals.home_empty_vouchers, state.emptyCount, state.emptyCount),
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun Total(totalCents: Long) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text(
+            text = stringResource(R.string.home_total_label),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(text = formatEuros(totalCents), style = MaterialTheme.typography.displaySmall)
+    }
+}
+
+@Composable
+private fun NextVoucher(item: VoucherWithTransactions, today: LocalDate, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.primary,
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text(stringResource(R.string.home_next_label), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = formatEuros(item.balanceCents),
+                autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 96.sp),
+                fontWeight = FontWeight.Bold,
+                lineHeight = 1.2.em,
+                maxLines = 1,
+            )
+            ExpiryText(item.voucher, today)
+        }
+    }
+}
+
+@Composable
+private fun VoucherRow(item: VoucherWithTransactions, today: LocalDate, onClick: () -> Unit) {
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 66.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = formatEuros(item.balanceCents),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        ExpiryText(item.voucher, today)
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun ExpiryText(voucher: Voucher, today: LocalDate) {
+    val expired = voucher.isExpired(today)
+    val background = when {
+        expired -> MaterialTheme.colorScheme.errorContainer
+        voucher.expiresSoon(today) -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> null
+    }
+    Surface(
+        color = background ?: Color.Transparent,
+        contentColor = background?.let { contentColorFor(it) } ?: LocalContentColor.current,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Text(
+            text = stringResource(
+                if (expired) R.string.expired_on else R.string.expires_on,
+                formatDate(voucher.expiry),
+            ),
+            modifier = if (background == null) Modifier else Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+}
+
+@Composable
+private fun SecondaryText(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
