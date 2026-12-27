@@ -30,10 +30,10 @@ import androidx.compose.ui.unit.dp
 /** Up to 99999,99 €. */
 private const val MAX_DIGITS = 7
 
-/** Adds digits on the right, like a card terminal. An empty amount is null, never zero. */
+/** Adds digits on the right, like a card terminal. An empty amount is null, not zero. */
 fun typeDigits(cents: Long?, digits: String): Long? {
-    val typed = (cents?.toString().orEmpty() + digits).trimStart('0')
-    return if (typed.length > MAX_DIGITS) cents else typed.toLongOrNull()
+    val typed = (cents?.toString().orEmpty() + digits).trimStart('0').ifEmpty { "0" }
+    return if (typed.length > MAX_DIGITS) cents else typed.toLong()
 }
 
 fun deleteDigit(cents: Long?): Long? = cents?.div(10)?.takeIf { it > 0 }

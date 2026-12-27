@@ -16,8 +16,8 @@ class AmountFieldTest {
     }
 
     @Test
-    fun `zeros do nothing in an empty field`() {
-        assertEquals(listOf(null, null, 5L), type("0", "00", "5"))
+    fun `zeros in an empty field show zero`() {
+        assertEquals(listOf(0L, 0L, 5L), type("0", "00", "5"))
     }
 
     @Test
