@@ -206,7 +206,10 @@ fun VoucherScreen(
         NumberWarning(
             duplicate = others.find { it.voucher.number == check.number },
             suspicious = !passesLuhn(check.number),
-            onConfirm = save,
+            onConfirm = {
+                confirmingNumber = false
+                save()
+            },
             onDismiss = { confirmingNumber = false },
         )
     }
