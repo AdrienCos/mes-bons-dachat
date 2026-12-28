@@ -52,16 +52,17 @@ class BonsDatabaseTest {
     }
 
     @Test
-    fun `undoing an empty mark restores the exact balance`() {
+    fun `undoing a transaction restores the exact balance`() {
         val today = LocalDate.of(2026, 6, 15)
         withDatabase { dao ->
-            for (spentCents in listOf(0L, 1234L)) {
-                val id = dao.add(Voucher(number = "18", initialCents = 5000, expiry = today), spentCents, today)
-                suspend fun saved() = dao.all().first().single { it.voucher.id == id }
-                val before = saved()
+            val id = dao.add(Voucher(number = "18", initialCents = 5000, expiry = today), spentCents = 1234, today)
+            suspend fun saved() = dao.all().first().single()
+            val before = saved()
 
-                val transactionId = dao.markEmpty(before, today)
-                assertEquals(0L, saved().balanceCents)
+            // A purchase, the whole balance, and a correction.
+            for (spentCents in listOf(1L, 3766L, -1234L)) {
+                val transactionId = dao.insert(VoucherTransaction(voucherId = id, spentCents = spentCents, date = today))
+                assertEquals(3766 - spentCents, saved().balanceCents)
 
                 dao.deleteTransaction(transactionId)
                 assertEquals(before, saved())

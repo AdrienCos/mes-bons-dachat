@@ -3,7 +3,8 @@
 Android app to track supermarket purchase vouchers. It is made for one person
 and one phone (Pixel 8, Android 16), has a French interface, and never uses the
 network. Vouchers are added from their PDF or by hand; the home screen shows
-their balances and expiry dates, and the till screen shows a barcode to scan.
+their balances and expiry dates, and the till screen shows a barcode to scan
+and records purchases.
 
 Never commit real vouchers or their PDFs: their numbers can be spent like cash.
 

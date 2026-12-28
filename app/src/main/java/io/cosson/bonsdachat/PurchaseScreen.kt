@@ -1,0 +1,208 @@
+package io.cosson.bonsdachat
+
+import android.os.SystemClock
+import android.view.ViewConfiguration
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.dropUnlessResumed
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PurchaseScreen(item: VoucherWithTransactions, onSave: (spentCents: Long) -> Unit, onBack: () -> Unit) {
+    // Stays the same after saving, while this screen fades out.
+    val balanceCents = remember { item.balanceCents }
+    var mode by rememberSaveable { mutableStateOf(PurchaseMode.NEW_BALANCE) }
+    val typed = rememberSaveable { mutableStateOf<Long?>(null) }
+    var saveRefused by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
+
+    val check = checkPurchase(mode, typed.value, balanceCents, item.voucher.initialCents)
+    val error = (check as? PurchaseCheck.Refused)?.error?.takeIf { saveRefused }
+    // The amount spent when the new balance is typed, and the other way round.
+    val deducedCents = typed.value?.let { balanceCents - it }?.takeIf { it >= 0 }
+
+    val save = dropUnlessResumed {
+        if (check is PurchaseCheck.Accepted) onSave(check.spentCents)
+    }
+
+    Scaffold(
+        modifier = Modifier.ignoreDoubleTap(),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.record_purchase)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            SaveBar(
+                error = error?.message,
+                typedAmount = typed,
+                onSave = {
+                    when (check) {
+                        is PurchaseCheck.Refused -> saveRefused = true
+                        is PurchaseCheck.Purchase -> save()
+                        is PurchaseCheck.EmptiesVoucher, is PurchaseCheck.Correction -> confirming = true
+                    }
+                },
+            )
+        },
+    ) { insets ->
+        Column(
+            modifier = Modifier
+                .padding(insets)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                PurchaseMode.entries.forEachIndexed { index, choice ->
+                    SegmentedButton(
+                        selected = mode == choice,
+                        onClick = {
+                            if (mode != choice) {
+                                mode = choice
+                                typed.value = null
+                                saveRefused = false
+                            }
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index, PurchaseMode.entries.size),
+                        icon = {},
+                    ) {
+                        Text(stringResource(choice.title), textAlign = TextAlign.Center)
+                    }
+                }
+            }
+            Text(
+                text = stringResource(mode.amountLabel),
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = amountOrDash(typed.value),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 72.sp),
+                color = if (error == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 1.2.em,
+                maxLines = 1,
+            )
+            AmountRow(stringResource(R.string.current_balance), formatEuros(balanceCents))
+            AmountRow(
+                label = stringResource(if (mode == PurchaseMode.SPENT) R.string.new_balance else R.string.spent),
+                amount = amountOrDash(deducedCents),
+            )
+        }
+    }
+
+    if (confirming && check is PurchaseCheck.EmptiesVoucher) {
+        MarkEmptyDialog(
+            balanceCents = balanceCents,
+            onConfirm = {
+                confirming = false
+                save()
+            },
+            onDismiss = { confirming = false },
+        )
+    }
+    if (confirming && check is PurchaseCheck.Correction) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.correction_title)) },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.correction_text,
+                        formatEuros(balanceCents),
+                        formatEuros(balanceCents - check.spentCents),
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirming = false
+                        save()
+                    },
+                ) {
+                    Text(stringResource(R.string.correction_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}
+
+/** Keeps the second half of a double tap on the button that opened this screen from typing a digit. */
+@Composable
+private fun Modifier.ignoreDoubleTap(): Modifier {
+    // Not dropUnlessResumed(): it lasts as long as the transition, which could lose the first digits.
+    val end = remember { SystemClock.uptimeMillis() + ViewConfiguration.getDoubleTapTimeout() }
+    return pointerInput(end) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { if (it.uptimeMillis < end) it.consume() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun amountOrDash(cents: Long?): String = cents?.let(::formatEuros) ?: stringResource(R.string.no_amount)
+
+@Composable
+private fun AmountRow(label: String, amount: String) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(amount, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+    }
+}

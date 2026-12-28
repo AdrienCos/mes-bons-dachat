@@ -19,6 +19,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** A transaction that was just saved, and the balance that it left. */
+data class SavedTransaction(val id: Long, val balanceCents: Long)
+
 class VouchersViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = (application as BonsApplication).database.vouchers()
     private val pdfs = VoucherPdfs(application)
@@ -37,8 +40,8 @@ class VouchersViewModel(application: Application) : AndroidViewModel(application
     /** A PDF shared by another app, until its import starts. */
     val sharedPdf = MutableStateFlow<Uri?>(null)
 
-    /** The id of the last transaction that emptied a voucher, while it can be undone. */
-    val emptied = MutableStateFlow<Long?>(null)
+    /** The last transaction, while it can be undone. */
+    val undoable = MutableStateFlow<SavedTransaction?>(null)
 
     /** Null until loaded. */
     val vouchers = dao.all().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
@@ -64,21 +67,28 @@ class VouchersViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun update(voucher: Voucher) {
+        undoable.value = null
         viewModelScope.launch { dao.update(voucher) }
     }
 
     fun delete(voucher: Voucher) {
+        undoable.value = null
         viewModelScope.launch {
             dao.delete(voucher)
             withContext(Dispatchers.IO) { pdfs.delete(voucher.id) }
         }
     }
 
-    fun markEmpty(item: VoucherWithTransactions) {
-        viewModelScope.launch { emptied.value = dao.markEmpty(item, LocalDate.now()) }
+    fun spend(item: VoucherWithTransactions, spentCents: Long) {
+        undoable.value = null
+        viewModelScope.launch {
+            val transaction =
+                VoucherTransaction(voucherId = item.voucher.id, spentCents = spentCents, date = LocalDate.now())
+            undoable.value = SavedTransaction(dao.insert(transaction), item.balanceCents - spentCents)
+        }
     }
 
-    fun undoMarkEmpty(transactionId: Long) {
+    fun undo(transactionId: Long) {
         viewModelScope.launch { dao.deleteTransaction(transactionId) }
     }
 
