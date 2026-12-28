@@ -90,4 +90,34 @@ class HomeStateTest {
         assertTrue(voucher(1, today.plusDays(29)).voucher.expiresSoon(today))
         assertFalse(voucher(1, today.plusDays(30)).voucher.expiresSoon(today))
     }
+
+    @Test
+    fun `the archive holds the empty vouchers, last used first`() {
+        fun used(id: Long, spentCents: Long, transactionId: Long) = voucher(id, today).copy(
+            transactions = listOf(VoucherTransaction(transactionId, voucherId = id, spentCents = spentCents, date = today)),
+        )
+        val vouchers = listOf(
+            used(1, 5000, transactionId = 7),
+            used(2, 4999, transactionId = 8),
+            used(3, 5000, transactionId = 9),
+            voucher(4, today.minusDays(1), 5000, 6000, -1000),
+            voucher(5, today),
+        )
+        assertEquals(listOf(3L, 1L, 4L), emptyVouchers(vouchers).map { it.voucher.id })
+        assertEquals(emptyList<VoucherWithTransactions>(), emptyVouchers(emptyList()))
+    }
+
+    @Test
+    fun `the history starts with the most recent transaction`() {
+        fun transaction(id: Long, date: LocalDate) = VoucherTransaction(id, voucherId = 1, spentCents = 1, date = date)
+        val item = voucher(1, today).copy(
+            transactions = listOf(
+                transaction(1, today.minusDays(1)),
+                transaction(2, today),
+                transaction(3, today),
+                transaction(4, today.minusDays(2)),
+            ),
+        )
+        assertEquals(listOf(3L, 2L, 1L, 4L), item.history.map { it.id })
+    }
 }

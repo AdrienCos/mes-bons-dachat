@@ -5,7 +5,8 @@ and one phone (Pixel 8, Android 16), has a French interface, and never uses the
 network. Vouchers are added from their PDF or by hand; the home screen shows
 their balances and expiry dates, and the till screen shows a barcode to scan
 and records purchases. After a barcode was shown without a purchase, the home
-screen asks how much was spent.
+screen asks how much was spent. Purchases can be changed or deleted in the
+history of their voucher, and empty vouchers go to an archive.
 
 Never commit real vouchers or their PDFs: their numbers can be spent like cash.
 

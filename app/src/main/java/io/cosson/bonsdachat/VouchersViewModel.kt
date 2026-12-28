@@ -21,7 +21,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** A transaction that was just saved, the [voucher] as it was before, and the balance that it left. */
-data class SavedTransaction(val id: Long, val voucher: Voucher, val balanceCents: Long)
+data class SavedTransaction(val transaction: VoucherTransaction, val voucher: Voucher, val balanceCents: Long)
 
 class VouchersViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = (application as BonsApplication).database.vouchers()
@@ -85,12 +85,23 @@ class VouchersViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val transaction =
                 VoucherTransaction(voucherId = item.voucher.id, spentCents = spentCents, date = LocalDate.now())
-            undoable.value = SavedTransaction(dao.spend(transaction), item.voucher, item.balanceCents - spentCents)
+            val saved = transaction.copy(id = dao.spend(transaction))
+            undoable.value = SavedTransaction(saved, item.voucher, item.balanceCents - spentCents)
         }
     }
 
+    fun update(transaction: VoucherTransaction) {
+        undoable.value = null
+        viewModelScope.launch { dao.update(transaction) }
+    }
+
+    fun delete(transaction: VoucherTransaction) {
+        undoable.value = null
+        viewModelScope.launch { dao.delete(transaction) }
+    }
+
     fun undo(saved: SavedTransaction) {
-        viewModelScope.launch { dao.undo(saved.id, saved.voucher) }
+        viewModelScope.launch { dao.undo(saved.transaction, saved.voucher) }
     }
 
     fun remind(voucherId: Long) {

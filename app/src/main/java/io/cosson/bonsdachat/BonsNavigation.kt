@@ -44,6 +44,15 @@ private data class TillRoute(val id: Long)
 private data class PurchaseRoute(val id: Long)
 
 @Serializable
+private data class HistoryRoute(val id: Long)
+
+@Serializable
+private data class TransactionRoute(val voucherId: Long, val id: Long)
+
+@Serializable
+private object ArchiveRoute
+
+@Serializable
 private data class PdfRoute(val id: Long)
 
 @Serializable
@@ -81,6 +90,7 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
     // Unlike a plain popBackStack(), a double tap cannot close the home screen too.
     val backToHome: () -> Unit = { navController.popBackStack(HomeRoute, inclusive = false) }
     val backToTill: () -> Unit = { navController.popBackStack<TillRoute>(inclusive = false) }
+    val backToHistory: () -> Unit = { navController.popBackStack<HistoryRoute>(inclusive = false) }
     val import: (Uri) -> Unit = { uri ->
         navController.navigate(ImportRoute(uri.toString())) { popUpTo(HomeRoute) }
     }
@@ -117,6 +127,7 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                     onOpen = { navController.navigate(TillRoute(it)) { launchSingleTop = true } },
                     onRecordPurchase = { navController.navigate(PurchaseRoute(it)) { launchSingleTop = true } },
                     onNotUsed = viewModel::dismissReminder,
+                    onOpenArchive = { navController.navigate(ArchiveRoute) { launchSingleTop = true } },
                 )
             }
         }
@@ -130,6 +141,7 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                     onShown = { viewModel.remind(id) },
                     onEdit = { navController.navigate(VoucherRoute(id)) { launchSingleTop = true } },
                     onOpenPdf = { navController.navigate(PdfRoute(id)) { launchSingleTop = true } },
+                    onOpenHistory = { navController.navigate(HistoryRoute(id)) { launchSingleTop = true } },
                     onRecordPurchase = { navController.navigate(PurchaseRoute(id)) { launchSingleTop = true } },
                     onMarkEmpty = {
                         viewModel.spend(item, item.balanceCents)
@@ -154,6 +166,51 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                 )
             }
         }
+        composable<HistoryRoute> { entry ->
+            val id = entry.toRoute<HistoryRoute>().id
+            val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
+            vouchers?.find { it.voucher.id == id }?.let { item ->
+                HistoryScreen(
+                    item = item,
+                    onEdit = { navController.navigate(VoucherRoute(id)) { launchSingleTop = true } },
+                    onOpen = { navController.navigate(TransactionRoute(id, it)) { launchSingleTop = true } },
+                    onDelete = viewModel::delete,
+                    // To the till or the archive.
+                    onBack = dropUnlessResumed { navController.popBackStack() },
+                )
+            }
+        }
+        composable<TransactionRoute> { entry ->
+            val route = entry.toRoute<TransactionRoute>()
+            val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
+            val item = vouchers?.find { it.voucher.id == route.voucherId }
+            val transaction = item?.transactions?.find { it.id == route.id }
+            if (item != null && transaction != null) {
+                TransactionScreen(
+                    item = item,
+                    transaction = transaction,
+                    onSave = { spentCents ->
+                        viewModel.update(transaction.copy(spentCents = spentCents))
+                        backToHistory()
+                    },
+                    onDelete = {
+                        viewModel.delete(transaction)
+                        backToHistory()
+                    },
+                    onBack = backToHistory,
+                )
+            }
+        }
+        composable<ArchiveRoute> {
+            val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
+            vouchers?.let { all ->
+                ArchiveScreen(
+                    vouchers = emptyVouchers(all),
+                    onOpen = { navController.navigate(HistoryRoute(it)) { launchSingleTop = true } },
+                    onBack = backToHome,
+                )
+            }
+        }
         composable<PdfRoute> { entry ->
             val id = entry.toRoute<PdfRoute>().id
             val page by produceState<Result<Bitmap>?>(null) { value = viewModel.pdfPage(id) }
@@ -174,6 +231,8 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
             val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
             vouchers?.let { all ->
                 val original = all.find { it.voucher.id == route.id }
+                // To the till or the history.
+                val backToVoucher = dropUnlessResumed { navController.popBackStack() }
                 if (route.id == null || original != null) {
                     VoucherScreen(
                         original = original,
@@ -185,13 +244,13 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                         },
                         onUpdate = {
                             viewModel.update(it)
-                            backToTill()
+                            backToVoucher()
                         },
                         onDelete = {
                             viewModel.delete(it)
                             backToHome()
                         },
-                        onBack = if (route.id == null) backToHome else backToTill,
+                        onBack = if (route.id == null) backToHome else backToVoucher,
                     )
                 }
             }
@@ -221,7 +280,10 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
             viewModel.sharedPdf.value = null
             import(uri)
         }
-        if (destination.hasRoute<VoucherRoute>() || destination.hasRoute<PurchaseRoute>()) {
+        if (destination.hasRoute<VoucherRoute>() ||
+            destination.hasRoute<PurchaseRoute>() ||
+            destination.hasRoute<TransactionRoute>()
+        ) {
             ReplaceFormDialog(onConfirm = importShared, onDismiss = { viewModel.sharedPdf.value = null })
         } else {
             LaunchedEffect(uri) { importShared() }

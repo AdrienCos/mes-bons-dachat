@@ -44,6 +44,22 @@
     <string name="error_spent_missing">Saisissez le montant dépensé.</string>
     <string name="error_spent_zero">Le montant dépensé doit être supérieur à zéro.</string>
     <string name="error_spent_above_balance">Le montant dépensé ne peut pas dépasser le solde actuel.</string>
+    <string name="history">Historique</string>
+    <string name="history_empty">Aucun achat enregistré.</string>
+    <string name="purchase_on">Achat du %1$s</string>
+    <string name="correction_on">Correction du %1$s</string>
+    <string name="edit_purchase">Modifier l’achat</string>
+    <string name="spent_on">Montant dépensé le %1$s</string>
+    <string name="delete_purchase_title">Supprimer cet achat&#160;?</string>
+    <string name="delete_correction_title">Supprimer cette correction&#160;?</string>
+    <string name="delete_transaction_text">Le solde passera de %1$s à %2$s.</string>
+    <string name="cannot_delete_title">Suppression impossible</string>
+    <string name="error_balance_below_zero">Le solde passerait en dessous de 0&#160;€.</string>
+    <string name="error_balance_above_initial_after_change">Le solde dépasserait le montant initial, à cause d’une correction de l’historique.</string>
+    <string name="archive_title">Bons vides</string>
+    <string name="archive_empty">Aucun bon vide.</string>
+    <string name="archive_voucher">Bon de %1$s</string>
+    <string name="emptied_on">Vidé le %1$s</string>
     <string name="import_pdf">Importer un PDF</string>
     <string name="enter_by_hand">Saisir à la main</string>
     <string name="reading_pdf">Lecture du PDF…</string>
@@ -88,8 +104,8 @@
     <string name="delete_title">Supprimer ce bon&#160;?</string>
     <string name="delete_text">Le bon n°&#160;%1$s (solde&#160;: %2$s) sera supprimé définitivement.</string>
     <plurals name="home_empty_vouchers">
-        <item quantity="one">%1$d bon vide non affiché</item>
-        <item quantity="many">%1$d bons vides non affichés</item>
-        <item quantity="other">%1$d bons vides non affichés</item>
+        <item quantity="one">Voir %1$d bon vide</item>
+        <item quantity="many">Voir %1$d bons vides</item>
+        <item quantity="other">Voir %1$d bons vides</item>
     </plurals>
 </resources>

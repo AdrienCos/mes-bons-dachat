@@ -35,8 +35,14 @@ interface VoucherDao {
     @Delete
     suspend fun delete(voucher: Voucher)
 
-    @Query("DELETE FROM transactions WHERE id = :id")
-    suspend fun deleteTransaction(id: Long)
+    @Update
+    suspend fun update(transaction: VoucherTransaction)
+
+    @Delete
+    suspend fun delete(transaction: VoucherTransaction)
+
+    @Query("DELETE FROM transactions WHERE id = :id AND spentCents = :spentCents")
+    suspend fun deleteUnchanged(id: Long, spentCents: Long): Int
 
     @Query("UPDATE vouchers SET shownOn = :date WHERE id = :id")
     suspend fun setShownOn(id: Long, date: LocalDate?)
@@ -51,11 +57,10 @@ interface VoucherDao {
         return insert(transaction)
     }
 
-    /** [voucher] is as it was before the transaction. */
+    /** [voucher] is as it was before the transaction. Does nothing if the history changed the transaction since. */
     @Transaction
-    suspend fun undo(transactionId: Long, voucher: Voucher) {
-        deleteTransaction(transactionId)
-        restoreShownOn(voucher.id, voucher.shownOn)
+    suspend fun undo(transaction: VoucherTransaction, voucher: Voucher) {
+        if (deleteUnchanged(transaction.id, transaction.spentCents) > 0) restoreShownOn(voucher.id, voucher.shownOn)
     }
 
     @Transaction

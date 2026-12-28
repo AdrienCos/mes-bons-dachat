@@ -98,7 +98,9 @@ fun VoucherScreen(
     }
 
     Scaffold(
-        modifier = Modifier.imePadding(),
+        modifier = Modifier
+            .imePadding()
+            .ignoreDoubleTap(),
         topBar = {
             TopAppBar(
                 title = {

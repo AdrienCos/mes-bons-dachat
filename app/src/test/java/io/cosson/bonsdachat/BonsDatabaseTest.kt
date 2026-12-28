@@ -102,18 +102,60 @@ class BonsDatabaseTest {
 
             // A purchase, the whole balance, and a correction.
             for (spentCents in listOf(1L, 3766L, -1234L)) {
-                val transactionId = dao.spend(VoucherTransaction(voucherId = id, spentCents = spentCents, date = today))
+                val transaction = dao.save(VoucherTransaction(voucherId = id, spentCents = spentCents, date = today))
                 assertEquals(3766 - spentCents, saved().balanceCents)
                 assertNull(saved().voucher.shownOn)
 
-                dao.undo(transactionId, before.voucher)
+                dao.undo(transaction, before.voucher)
                 assertEquals(before, saved())
             }
 
-            val transactionId = dao.spend(VoucherTransaction(voucherId = id, spentCents = 1, date = today))
+            val transaction = dao.save(VoucherTransaction(voucherId = id, spentCents = 1, date = today))
             dao.setShownOn(id, today)
-            dao.undo(transactionId, before.voucher)
+            dao.undo(transaction, before.voucher)
             assertEquals(today, saved().voucher.shownOn)
         }
     }
+
+    @Test
+    fun `editing and deleting a transaction change the balance and keep the reminder`() {
+        val today = LocalDate.of(2026, 6, 15)
+        withDatabase { dao ->
+            val id = dao.add(Voucher(number = "18", initialCents = 5000, expiry = today), spentCents = 1234, today)
+            val emptied = dao.save(VoucherTransaction(voucherId = id, spentCents = 3766, date = today))
+            dao.setShownOn(id, today)
+            suspend fun saved() = dao.all().first().single()
+            assertEquals(listOf(id), emptyVouchers(listOf(saved())).map { it.voucher.id })
+
+            dao.update(emptied.copy(spentCents = 1000))
+            assertEquals(2766L, saved().balanceCents)
+            dao.delete(emptied)
+            assertEquals(3766L, saved().balanceCents)
+            assertEquals(emptyList<VoucherWithTransactions>(), emptyVouchers(listOf(saved())))
+            assertEquals(today, saved().voucher.shownOn)
+        }
+    }
+
+    @Test
+    fun `undoing a transaction that was edited or deleted since changes nothing`() {
+        val today = LocalDate.of(2026, 6, 15)
+        withDatabase { dao ->
+            dao.add(Voucher(number = "18", initialCents = 5000, expiry = today, shownOn = today), spentCents = 0, today)
+            suspend fun saved() = dao.all().first().single()
+            val before = saved().voucher
+            val transaction = dao.save(VoucherTransaction(voucherId = before.id, spentCents = 5000, date = today))
+
+            dao.update(transaction.copy(spentCents = 1000))
+            dao.undo(transaction, before)
+            assertEquals(4000L, saved().balanceCents)
+            assertNull(saved().voucher.shownOn)
+
+            dao.delete(transaction)
+            dao.undo(transaction, before)
+            assertEquals(5000L, saved().balanceCents)
+            assertNull(saved().voucher.shownOn)
+        }
+    }
+
+    private suspend fun VoucherDao.save(transaction: VoucherTransaction) = transaction.copy(id = spend(transaction))
 }
