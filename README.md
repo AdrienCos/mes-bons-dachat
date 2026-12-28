@@ -63,6 +63,54 @@ and offers each update: in **Add app**, enter
 A debug build is signed with another key, so uninstall it first. This deletes
 its data.
 
+## Test builds
+
+Each push to an open pull request that passes the build publishes a pre-release
+titled like `PR 9, build 57`, with one APK. It installs next to the real app as
+**Bons (test)**, with its own ID (`io.cosson.bonsdachat.test`) and its own
+vouchers. Closing the pull request deletes its test builds and their tags.
+
+To follow them in Obtainium, add `https://github.com/AdrienCos/mes-bons-dachat`
+a second time with **Add app**, and change these settings:
+
+- **Include prereleases**: on.
+- **Filter release titles by regex**: `^PR`.
+- **Try inferring app ID from source code**: off, so that Obtainium reads the ID
+  from the APK and does not take the test app for the real one.
+
+Keep the default **Sort method**, **Release date**. Obtainium then offers the
+newest test build, whichever pull request it comes from.
+
+- When you share a PDF, both apps are listed under **Partager**. Check the name.
+- Android refuses an older build. To go back to one, uninstall **Bons (test)**
+  first, which deletes its vouchers. Do the same if a build does not open the
+  vouchers saved by another pull request with a newer database.
+
+The builds are signed with a throwaway key, never the release key, from two
+repository secrets: `TEST_KEYSTORE_BASE64` and `TEST_KEYSTORE_PASSWORD`. Without
+them, as in a pull request from a fork, CI skips the test build and says so in a
+notice. To create the key and set both secrets, run this in the development
+shell, with `gh` logged in:
+
+```sh
+(
+  set -e
+  dir="$(mktemp -d)"
+  trap 'rm -rf "$dir"' EXIT
+  export TEST_KEYSTORE_PASSWORD="$(head -c 24 /dev/urandom | base64)"
+  keytool -genkeypair -storetype PKCS12 -keystore "$dir/test.p12" \
+    -storepass:env TEST_KEYSTORE_PASSWORD -alias test \
+    -keyalg RSA -keysize 4096 -validity 36500 -dname 'CN=Bons test'
+  base64 -w 0 "$dir/test.p12" |
+    gh secret set TEST_KEYSTORE_BASE64 -R AdrienCos/mes-bons-dachat
+  printf '%s' "$TEST_KEYSTORE_PASSWORD" |
+    gh secret set TEST_KEYSTORE_PASSWORD -R AdrienCos/mes-bons-dachat
+)
+```
+
+No copy of the key is kept. If it is lost, run the block again, then reinstall
+the test app.
+
 ## Install on a phone over Wi-Fi
 
 The phone and the computer must be on the same network.

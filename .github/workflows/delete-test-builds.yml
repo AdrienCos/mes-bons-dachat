@@ -1,0 +1,25 @@
+name: Delete test builds
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the test builds of this pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.number }}
+        run: |
+          gh release list --limit 1000 --json tagName \
+            --jq '.[].tagName | select(startswith("test-") and endswith("-pr-" + env.PR))' |
+            xargs -r -n 1 gh release delete --cleanup-tag --yes
