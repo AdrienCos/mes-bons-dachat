@@ -17,6 +17,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      test-key: ${{ steps.test-key.outputs.present }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,6 +32,72 @@ jobs:
           key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}
           restore-keys: gradle-
       - run: nix develop -c ./gradlew assembleDebug testDebugUnitTest lintDebug
+      - name: Look for the test key
+        id: test-key
+        if: github.event_name == 'pull_request'
+        env:
+          PRESENT: ${{ secrets.TEST_KEYSTORE_BASE64 != '' && secrets.TEST_KEYSTORE_PASSWORD != '' }}
+        run: |
+          echo "present=$PRESENT" >> "$GITHUB_OUTPUT"
+          if [ "$PRESENT" != true ]; then
+            echo '::notice title=No test build::The TEST_KEYSTORE_* secrets are not available to this run.'
+          fi
+
+  test-build:
+    if: needs.build.outputs.test-key == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      # The Nix action saves the job's token there, where the build could read it.
+      - run: sudo sed -i '/^access-tokens/d' /etc/nix/nix.conf
+      # Restore only, so nothing from the signing job is ever cached.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/**', 'gradle.properties') }}
+          restore-keys: gradle-
+      - name: Build the test APK
+        env:
+          TEST_KEYSTORE_BASE64: ${{ secrets.TEST_KEYSTORE_BASE64 }}
+          TEST_KEYSTORE_PASSWORD: ${{ secrets.TEST_KEYSTORE_PASSWORD }}
+          PR: ${{ github.event.number }}
+        # The configuration cache would write the password to disk.
+        run: |
+          TEST_KEYSTORE_FILE="$RUNNER_TEMP/test.p12"
+          TEST_VERSION="test-$GITHUB_RUN_NUMBER-pr-$PR"
+          export TEST_KEYSTORE_FILE TEST_VERSION
+          printf '%s' "$TEST_KEYSTORE_BASE64" | base64 -d > "$TEST_KEYSTORE_FILE"
+          nix develop -c ./gradlew --no-configuration-cache assemblePreview
+      - name: Publish the test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # The tag is on main: this token cannot tag a commit that changes a workflow.
+        run: |
+          tag="test-$GITHUB_RUN_NUMBER-pr-$PR"
+          apk="$RUNNER_TEMP/bons-$tag.apk"
+          cp app/build/outputs/apk/preview/app-preview.apk "$apk"
+          # A re-run finds its build already published.
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != false ]; then
+            gh release create "$tag" "$apk" --prerelease --target main \
+              --title "PR $PR, build $GITHUB_RUN_NUMBER" --notes "Built from #$PR at $HEAD_SHA."
+          fi
+          # Closed during the build, so the cleanup may have run already.
+          state="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .state)"
+          if [ "$state" = closed ]; then
+            gh release delete "$tag" --cleanup-tag --yes
+          fi
 
   release:
     if: github.event_name == 'push'
