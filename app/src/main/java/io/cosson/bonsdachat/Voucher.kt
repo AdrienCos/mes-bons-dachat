@@ -20,6 +20,8 @@ data class Voucher(
     val barcodeType: BarcodeType = BarcodeType.CODE_128,
     val initialCents: Long,
     val expiry: LocalDate,
+    /** The last day its barcode was shown, until what was spent is known. */
+    val shownOn: LocalDate? = null,
 ) {
     // The printed date is the last valid day.
     fun isExpired(today: LocalDate) = today > expiry

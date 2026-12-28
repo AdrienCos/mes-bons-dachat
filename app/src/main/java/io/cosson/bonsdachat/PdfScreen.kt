@@ -27,9 +27,12 @@ private const val MAX_ZOOM = 6f
 
 /** [page] is null while it loads. */
 @Composable
-fun PdfScreen(page: Result<Bitmap>?, onBack: () -> Unit) {
+fun PdfScreen(page: Result<Bitmap>?, onShown: () -> Unit, onBack: () -> Unit) {
     WhiteScreen(title = stringResource(R.string.pdf_title), onBack = onBack) { insets ->
-        page?.onSuccess { ZoomablePage(it, Modifier.padding(insets)) }?.onFailure {
+        page?.onSuccess {
+            BarcodeShownEffect(onShown)
+            ZoomablePage(it, Modifier.padding(insets))
+        }?.onFailure {
             Text(
                 text = stringResource(R.string.pdf_cannot_show),
                 modifier = Modifier

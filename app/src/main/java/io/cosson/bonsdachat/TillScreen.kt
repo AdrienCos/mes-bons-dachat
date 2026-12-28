@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 fun TillScreen(
     item: VoucherWithTransactions,
     hasPdf: Boolean,
+    onShown: () -> Unit,
     onEdit: () -> Unit,
     onOpenPdf: () -> Unit,
     onRecordPurchase: () -> Unit,
@@ -40,6 +41,7 @@ fun TillScreen(
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
 
+    BarcodeShownEffect(onShown)
     WhiteScreen(
         title = "",
         onBack = onBack,

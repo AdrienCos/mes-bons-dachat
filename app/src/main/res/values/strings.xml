@@ -3,6 +3,12 @@
     <string name="app_name">Mes bons d’achat</string>
     <string name="home_total_label">Total restant</string>
     <string name="home_empty">Aucun bon pour le moment.</string>
+    <string name="reminder_title">Combien avez-vous dépensé&#160;?</string>
+    <string name="reminder_today">Bon de %1$s, affiché aujourd’hui</string>
+    <string name="reminder_yesterday">Bon de %1$s, affiché hier</string>
+    <string name="reminder_on">Bon de %1$s, affiché le %2$s</string>
+    <string name="reminder_not_used">Pas utilisé</string>
+    <string name="reminder_record">Saisir l’achat</string>
     <string name="home_next_label">Prochain bon</string>
     <string name="home_others_label">Ensuite</string>
     <string name="expires_on">Expire le %1$s</string>

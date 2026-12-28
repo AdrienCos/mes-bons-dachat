@@ -10,9 +10,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 
 /** For the screens that show a barcode to scan. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,4 +50,16 @@ fun WhiteScreen(
         containerColor = Color.White,
         content = content,
     )
+}
+
+/** Calls [onShown] when the screen has been in front for 10 seconds in a row. */
+@Composable
+fun BarcodeShownEffect(onShown: () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(10.seconds)
+            onShown()
+        }
+    }
 }
