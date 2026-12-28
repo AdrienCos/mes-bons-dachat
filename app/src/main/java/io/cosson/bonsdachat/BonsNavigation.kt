@@ -40,6 +40,9 @@ private object HomeRoute
 private data class TillRoute(val id: Long)
 
 @Serializable
+private data class PurchaseRoute(val id: Long)
+
+@Serializable
 private data class PdfRoute(val id: Long)
 
 @Serializable
@@ -87,16 +90,22 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
     NavHost(navController, startDestination = HomeRoute) {
         composable<HomeRoute> {
             val state by viewModel.home.collectAsStateWithLifecycle()
-            val emptied by viewModel.emptied.collectAsStateWithLifecycle()
+            val undoable by viewModel.undoable.collectAsStateWithLifecycle()
             val snackbar = remember { SnackbarHostState() }
-            val emptiedMessage = stringResource(R.string.marked_empty)
+            val message = undoable?.let {
+                if (it.balanceCents == 0L) {
+                    stringResource(R.string.marked_empty)
+                } else {
+                    stringResource(R.string.purchase_saved, formatEuros(it.balanceCents))
+                }
+            }
             val undo = stringResource(R.string.cancel)
             // Leaving this screen cancels the message, which is then shown again on return.
-            LaunchedEffect(emptied) {
-                val id = emptied ?: return@LaunchedEffect
-                val result = snackbar.showSnackbar(emptiedMessage, undo, duration = SnackbarDuration.Long)
-                if (result == SnackbarResult.ActionPerformed) viewModel.undoMarkEmpty(id)
-                viewModel.emptied.compareAndSet(id, null)
+            LaunchedEffect(undoable) {
+                val saved = undoable ?: return@LaunchedEffect
+                val result = snackbar.showSnackbar(message.orEmpty(), undo, duration = SnackbarDuration.Long)
+                if (result == SnackbarResult.ActionPerformed) viewModel.undo(saved.id)
+                viewModel.undoable.compareAndSet(saved, null)
             }
             state?.let { home ->
                 HomeScreen(
@@ -117,11 +126,26 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                     hasPdf = remember { viewModel.hasPdf(id) },
                     onEdit = { navController.navigate(VoucherRoute(id)) { launchSingleTop = true } },
                     onOpenPdf = { navController.navigate(PdfRoute(id)) { launchSingleTop = true } },
+                    onRecordPurchase = { navController.navigate(PurchaseRoute(id)) { launchSingleTop = true } },
                     onMarkEmpty = {
-                        viewModel.markEmpty(item)
+                        viewModel.spend(item, item.balanceCents)
                         backToHome()
                     },
                     onBack = backToHome,
+                )
+            }
+        }
+        composable<PurchaseRoute> { entry ->
+            val id = entry.toRoute<PurchaseRoute>().id
+            val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
+            vouchers?.find { it.voucher.id == id }?.let { item ->
+                PurchaseScreen(
+                    item = item,
+                    onSave = { spentCents ->
+                        viewModel.spend(item, spentCents)
+                        backToHome()
+                    },
+                    onBack = backToTill,
                 )
             }
         }
@@ -193,7 +217,7 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
             viewModel.sharedPdf.value = null
             import(uri)
         }
-        if (destination.hasRoute<VoucherRoute>()) {
+        if (destination.hasRoute<VoucherRoute>() || destination.hasRoute<PurchaseRoute>()) {
             ReplaceFormDialog(onConfirm = importShared, onDismiss = { viewModel.sharedPdf.value = null })
         } else {
             LaunchedEffect(uri) { importShared() }

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.dropUnlessResumed
 import java.time.LocalDate
 
 @Composable
@@ -53,10 +54,14 @@ fun HomeScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
+            // Ignores the second half of a double tap on « Enregistrer », which is at the same place.
             if (state.next == null) {
-                BottomButton(stringResource(R.string.add_voucher), onClick = { choosing = true })
+                BottomButton(stringResource(R.string.add_voucher), onClick = dropUnlessResumed { choosing = true })
             } else {
-                BottomButton(stringResource(R.string.show_barcode), onClick = { onOpen(state.next.voucher.id) })
+                BottomButton(
+                    text = stringResource(R.string.show_barcode),
+                    onClick = dropUnlessResumed { onOpen(state.next.voucher.id) },
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },

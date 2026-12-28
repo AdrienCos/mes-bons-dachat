@@ -119,33 +119,23 @@ fun VoucherScreen(
             )
         },
         bottomBar = {
-            Column {
-                error?.let {
-                    Text(
-                        text = stringResource(it.message),
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                typedAmount?.let { Numpad(it) }
-                BottomButton(
-                    text = stringResource(R.string.save),
-                    onClick = {
-                        when (check) {
-                            is VoucherCheck.Refused -> saveRefused = true
-                            is VoucherCheck.Accepted ->
-                                if (check.number != original?.voucher?.number &&
-                                    (!passesLuhn(check.number) || others.any { it.voucher.number == check.number })
-                                ) {
-                                    confirmingNumber = true
-                                } else {
-                                    save()
-                                }
-                        }
-                    },
-                )
-            }
+            SaveBar(
+                error = error?.message,
+                typedAmount = typedAmount,
+                onSave = {
+                    when (check) {
+                        is VoucherCheck.Refused -> saveRefused = true
+                        is VoucherCheck.Accepted ->
+                            if (check.number != original?.voucher?.number &&
+                                (!passesLuhn(check.number) || others.any { it.voucher.number == check.number })
+                            ) {
+                                confirmingNumber = true
+                            } else {
+                                save()
+                            }
+                    }
+                },
+            )
         },
     ) { insets ->
         Column(

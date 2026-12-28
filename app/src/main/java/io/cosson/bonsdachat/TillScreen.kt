@@ -2,6 +2,8 @@ package io.cosson.bonsdachat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
@@ -32,6 +34,7 @@ fun TillScreen(
     hasPdf: Boolean,
     onEdit: () -> Unit,
     onOpenPdf: () -> Unit,
+    onRecordPurchase: () -> Unit,
     onMarkEmpty: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -42,8 +45,20 @@ fun TillScreen(
         onBack = onBack,
         actions = { TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) } },
         bottomBar = {
-            // Ignores the second half of a double tap on the home screen button, which is at the same place.
-            BottomButton(stringResource(R.string.mark_empty), onClick = dropUnlessResumed { confirming = true })
+            // Both ignore the second half of a double tap on the home screen.
+            Column {
+                OutlinedButton(
+                    onClick = dropUnlessResumed(block = onRecordPurchase),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .heightIn(min = 64.dp),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Text(stringResource(R.string.record_purchase), style = MaterialTheme.typography.titleMedium)
+                }
+                BottomButton(stringResource(R.string.mark_empty), onClick = dropUnlessResumed { confirming = true })
+            }
         },
     ) { insets ->
         Column(
@@ -80,28 +95,29 @@ fun TillScreen(
     }
 
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.mark_empty_title)) },
-            text = {
-                Text(
-                    text = stringResource(R.string.mark_empty_text, formatEuros(item.balanceCents)),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+        MarkEmptyDialog(
+            balanceCents = item.balanceCents,
+            onConfirm = dropUnlessResumed {
+                confirming = false
+                onMarkEmpty()
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirming = false
-                        onMarkEmpty()
-                    },
-                ) {
-                    Text(stringResource(R.string.mark_empty_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) }
-            },
+            onDismiss = { confirming = false },
         )
     }
+}
+
+@Composable
+fun MarkEmptyDialog(balanceCents: Long, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.mark_empty_title)) },
+        text = {
+            Text(
+                text = stringResource(R.string.mark_empty_text, formatEuros(balanceCents)),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.mark_empty_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
