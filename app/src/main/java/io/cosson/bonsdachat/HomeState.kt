@@ -25,7 +25,13 @@ fun homeState(vouchers: List<VoucherWithTransactions>, today: LocalDate): HomeSt
         next = usable.firstOrNull(),
         others = usable.drop(1),
         expired = expired,
-        emptyCount = vouchers.count { it.balanceCents <= 0 },
+        emptyCount = emptyVouchers(vouchers).size,
         today = today,
     )
 }
+
+/** The archive, starting with the last one used. */
+fun emptyVouchers(vouchers: List<VoucherWithTransactions>): List<VoucherWithTransactions> =
+    vouchers
+        .filter { it.balanceCents <= 0 }
+        .sortedByDescending { item -> item.transactions.maxOfOrNull { it.id } }

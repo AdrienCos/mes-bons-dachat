@@ -115,21 +115,7 @@ fun PurchaseScreen(item: VoucherWithTransactions, onSave: (spentCents: Long) -> 
                     }
                 }
             }
-            Text(
-                text = stringResource(mode.amountLabel),
-                modifier = Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = amountOrDash(typed.value),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 72.sp),
-                color = if (error == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 1.2.em,
-                maxLines = 1,
-            )
+            TypedAmount(stringResource(mode.amountLabel), typed.value, isError = error != null)
             AmountRow(stringResource(R.string.current_balance), formatEuros(balanceCents))
             AmountRow(
                 label = stringResource(if (mode == PurchaseMode.SPENT) R.string.new_balance else R.string.spent),
@@ -193,11 +179,31 @@ fun Modifier.ignoreDoubleTap(key: Any? = null): Modifier {
     }
 }
 
+/** Shows an amount that is typed with a [Numpad]. */
 @Composable
-private fun amountOrDash(cents: Long?): String = cents?.let(::formatEuros) ?: stringResource(R.string.no_amount)
+fun TypedAmount(label: String, cents: Long?, isError: Boolean) {
+    Text(
+        text = label,
+        modifier = Modifier.padding(top = 8.dp),
+        style = MaterialTheme.typography.titleMedium,
+        textAlign = TextAlign.Center,
+    )
+    Text(
+        text = amountOrDash(cents),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 72.sp),
+        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 1.2.em,
+        maxLines = 1,
+    )
+}
 
 @Composable
-private fun AmountRow(label: String, amount: String) {
+fun amountOrDash(cents: Long?): String = cents?.let(::formatEuros) ?: stringResource(R.string.no_amount)
+
+@Composable
+fun AmountRow(label: String, amount: String) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

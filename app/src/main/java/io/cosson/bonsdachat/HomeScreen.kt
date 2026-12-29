@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +55,7 @@ fun HomeScreen(
     onOpen: (Long) -> Unit,
     onRecordPurchase: (Long) -> Unit,
     onNotUsed: (Long) -> Unit,
+    onOpenArchive: () -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
 
@@ -102,9 +104,16 @@ fun HomeScreen(
             }
             if (state.emptyCount > 0) {
                 item {
-                    SecondaryText(
-                        pluralStringResource(R.plurals.home_empty_vouchers, state.emptyCount, state.emptyCount),
-                    )
+                    ClickableRow(onOpenArchive) {
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.home_empty_vouchers,
+                                state.emptyCount,
+                                state.emptyCount,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
             }
         }
@@ -236,15 +245,7 @@ private fun NextVoucher(item: VoucherWithTransactions, today: LocalDate, onClick
 
 @Composable
 private fun VoucherRow(item: VoucherWithTransactions, today: LocalDate, onClick: () -> Unit) {
-    FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .heightIn(min = 66.dp)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
+    ClickableRow(onClick) {
         Text(
             text = formatEuros(item.balanceCents),
             style = MaterialTheme.typography.headlineMedium,
@@ -252,6 +253,21 @@ private fun VoucherRow(item: VoucherWithTransactions, today: LocalDate, onClick:
         )
         ExpiryText(item.voucher, today)
     }
+}
+
+@Composable
+fun ClickableRow(onClick: () -> Unit, content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 66.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
     HorizontalDivider()
 }
 
@@ -280,7 +296,7 @@ private fun ExpiryText(voucher: Voucher, today: LocalDate) {
 }
 
 @Composable
-private fun SecondaryText(text: String) {
+fun SecondaryText(text: String) {
     Text(
         text = text,
         modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 4.dp),

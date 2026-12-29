@@ -46,7 +46,9 @@ data class VoucherTransaction(
     val voucherId: Long,
     val spentCents: Long,
     val date: LocalDate,
-)
+) {
+    val isCorrection get() = spentCents < 0
+}
 
 data class VoucherWithTransactions(
     @Embedded val voucher: Voucher,
@@ -55,4 +57,8 @@ data class VoucherWithTransactions(
 ) {
     val spentCents get() = transactions.sumOf { it.spentCents }
     val balanceCents get() = voucher.initialCents - spentCents
+
+    /** The transactions, most recent first. */
+    val history
+        get() = transactions.sortedWith(compareByDescending(VoucherTransaction::date).thenByDescending { it.id })
 }

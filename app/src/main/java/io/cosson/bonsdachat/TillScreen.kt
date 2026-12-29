@@ -2,6 +2,7 @@ package io.cosson.bonsdachat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,7 @@ fun TillScreen(
     onShown: () -> Unit,
     onEdit: () -> Unit,
     onOpenPdf: () -> Unit,
+    onOpenHistory: () -> Unit,
     onRecordPurchase: () -> Unit,
     onMarkEmpty: () -> Unit,
     onBack: () -> Unit,
@@ -59,7 +61,12 @@ fun TillScreen(
                 ) {
                     Text(stringResource(R.string.record_purchase), style = MaterialTheme.typography.titleMedium)
                 }
-                BottomButton(stringResource(R.string.mark_empty), onClick = dropUnlessResumed { confirming = true })
+                BottomButton(
+                    text = stringResource(R.string.mark_empty),
+                    onClick = dropUnlessResumed { confirming = true },
+                    // Its history can empty the voucher.
+                    enabled = item.balanceCents > 0,
+                )
             }
         },
     ) { insets ->
@@ -90,8 +97,16 @@ fun TillScreen(
                     maxLines = 1,
                 )
             }
-            if (hasPdf) {
-                OutlinedButton(onClick = onOpenPdf) { Text(stringResource(R.string.open_pdf)) }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(onClick = dropUnlessResumed(block = onOpenHistory)) {
+                    Text(stringResource(R.string.history))
+                }
+                if (hasPdf) {
+                    OutlinedButton(onClick = onOpenPdf) { Text(stringResource(R.string.open_pdf)) }
+                }
             }
         }
     }
