@@ -91,7 +91,7 @@ abstract class BonsDatabase : RoomDatabase() {
     abstract fun vouchers(): VoucherDao
 
     companion object {
-        // Never add a destructive migration fallback: the vouchers exist nowhere else.
+        // Never add a destructive migration fallback: the next backup would copy the loss.
         fun open(context: Context): BonsDatabase =
             Room.databaseBuilder<BonsDatabase>(context, "bons.db")
                 .setDriver(AndroidSQLiteDriver())

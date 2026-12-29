@@ -10,6 +10,18 @@ history of their voucher, and empty vouchers go to an archive.
 
 Never commit real vouchers or their PDFs: their numbers can be spent like cash.
 
+## Backup
+
+Android backs up the vouchers, their purchases and their reminders to the Google
+account of the phone, about once a day, and puts them back when the app is
+installed again.
+
+- It needs Google backup turned on in the settings of the phone, and a screen
+  lock (PIN, pattern or password), which encrypts the backup. Without both,
+  nothing is backed up.
+- The original PDFs are not backed up. A restored voucher works without its PDF.
+- A direct transfer to a new phone copies the vouchers and their PDFs.
+
 ## Development shell
 
 You need x86_64 Linux and [Nix](https://nixos.org) with flakes enabled. The
