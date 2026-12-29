@@ -52,13 +52,13 @@ fun WhiteScreen(
     )
 }
 
-/** Calls [onShown] when the screen has been in front for 10 seconds in a row. */
+/** Calls [onShown] when the screen has been in front for 7 seconds in a row. */
 @Composable
 fun BarcodeShownEffect(onShown: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            delay(10.seconds)
+            delay(7.seconds)
             onShown()
         }
     }
