@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -104,7 +105,7 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
             LaunchedEffect(undoable) {
                 val saved = undoable ?: return@LaunchedEffect
                 val result = snackbar.showSnackbar(message.orEmpty(), undo, duration = SnackbarDuration.Long)
-                if (result == SnackbarResult.ActionPerformed) viewModel.undo(saved.id)
+                if (result == SnackbarResult.ActionPerformed) viewModel.undo(saved)
                 viewModel.undoable.compareAndSet(saved, null)
             }
             state?.let { home ->
@@ -114,6 +115,8 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                     onImport = { pdfPicker.launch(arrayOf("application/pdf")) },
                     onAdd = { navController.navigate(VoucherRoute()) { launchSingleTop = true } },
                     onOpen = { navController.navigate(TillRoute(it)) { launchSingleTop = true } },
+                    onRecordPurchase = { navController.navigate(PurchaseRoute(it)) { launchSingleTop = true } },
+                    onNotUsed = viewModel::dismissReminder,
                 )
             }
         }
@@ -124,6 +127,7 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                 TillScreen(
                     item = item,
                     hasPdf = remember { viewModel.hasPdf(id) },
+                    onShown = { viewModel.remind(id) },
                     onEdit = { navController.navigate(VoucherRoute(id)) { launchSingleTop = true } },
                     onOpenPdf = { navController.navigate(PdfRoute(id)) { launchSingleTop = true } },
                     onRecordPurchase = { navController.navigate(PurchaseRoute(id)) { launchSingleTop = true } },
@@ -145,15 +149,15 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                         viewModel.spend(item, spentCents)
                         backToHome()
                     },
-                    onBack = backToTill,
+                    // To the till or the home screen. A double tap cannot close that one too.
+                    onBack = dropUnlessResumed { navController.popBackStack() },
                 )
             }
         }
         composable<PdfRoute> { entry ->
-            val page by produceState<Result<Bitmap>?>(null) {
-                value = viewModel.pdfPage(entry.toRoute<PdfRoute>().id)
-            }
-            PdfScreen(page, onBack = backToTill)
+            val id = entry.toRoute<PdfRoute>().id
+            val page by produceState<Result<Bitmap>?>(null) { value = viewModel.pdfPage(id) }
+            PdfScreen(page, onShown = { viewModel.remind(id) }, onBack = backToTill)
         }
         composable<ImportRoute> { entry ->
             LaunchedEffect(Unit) {

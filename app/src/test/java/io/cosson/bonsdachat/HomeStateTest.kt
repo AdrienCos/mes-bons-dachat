@@ -56,6 +56,22 @@ class HomeStateTest {
     }
 
     @Test
+    fun `reminds of the most recently shown voucher that is not empty`() {
+        fun VoucherWithTransactions.shown(daysAgo: Long) =
+            copy(voucher = voucher.copy(shownOn = today.minusDays(daysAgo)))
+
+        val never = voucher(1, today)
+        val lastWeek = voucher(2, today).shown(7)
+        val expiredYesterday = voucher(3, today.minusDays(1)).shown(1)
+        val emptyToday = voucher(4, today, 5000, 5000).shown(0)
+
+        fun reminder(vararg vouchers: VoucherWithTransactions) = homeState(vouchers.toList(), today).reminder
+        assertEquals(expiredYesterday, reminder(never, lastWeek, expiredYesterday, emptyToday))
+        assertEquals(lastWeek, reminder(never, lastWeek, emptyToday))
+        assertNull(reminder(never, emptyToday))
+    }
+
+    @Test
     fun `an expired voucher is never the next one`() {
         assertNull(homeState(listOf(voucher(1, today.minusDays(1))), today).next)
     }

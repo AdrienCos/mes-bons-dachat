@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -35,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -48,6 +52,8 @@ fun HomeScreen(
     onImport: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (Long) -> Unit,
+    onRecordPurchase: (Long) -> Unit,
+    onNotUsed: (Long) -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
 
@@ -66,8 +72,22 @@ fun HomeScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { insets ->
-        LazyColumn(Modifier.padding(insets)) {
+        LazyColumn(
+            Modifier
+                .padding(insets)
+                .ignoreDoubleTap(state.reminder?.voucher?.id),
+        ) {
             item { Header(state.totalCents, onAdd = { choosing = true }) }
+            state.reminder?.let { shown ->
+                item {
+                    ReminderCard(
+                        item = shown,
+                        today = state.today,
+                        onNotUsed = { onNotUsed(shown.voucher.id) },
+                        onRecordPurchase = dropUnlessResumed { onRecordPurchase(shown.voucher.id) },
+                    )
+                }
+            }
             state.next?.let { next ->
                 item { NextVoucher(next, state.today, onClick = { onOpen(next.voucher.id) }) }
             }
@@ -145,6 +165,50 @@ private fun Header(totalCents: Long, onAdd: () -> Unit) {
         }
         TextButton(onClick = onAdd) {
             Text(stringResource(R.string.add), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun ReminderCard(
+    item: VoucherWithTransactions,
+    today: LocalDate,
+    onNotUsed: () -> Unit,
+    onRecordPurchase: () -> Unit,
+) {
+    val shownOn = item.voucher.shownOn ?: return
+    val balance = formatEuros(item.balanceCents)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.reminder_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = when (shownOn) {
+                    today -> stringResource(R.string.reminder_today, balance)
+                    today.minusDays(1) -> stringResource(R.string.reminder_yesterday, balance)
+                    else -> stringResource(R.string.reminder_on, balance, formatDate(shownOn))
+                },
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Row(
+                modifier = Modifier.padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val button = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                OutlinedButton(onClick = onNotUsed, modifier = button, shape = MaterialTheme.shapes.large) {
+                    Text(stringResource(R.string.reminder_not_used), textAlign = TextAlign.Center)
+                }
+                Button(onClick = onRecordPurchase, modifier = button, shape = MaterialTheme.shapes.large) {
+                    Text(stringResource(R.string.reminder_record), textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 }

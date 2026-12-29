@@ -4,6 +4,7 @@ import java.time.LocalDate
 
 data class HomeState(
     val totalCents: Long,
+    val reminder: VoucherWithTransactions?,
     val next: VoucherWithTransactions?,
     val others: List<VoucherWithTransactions>,
     val expired: List<VoucherWithTransactions>,
@@ -18,6 +19,9 @@ fun homeState(vouchers: List<VoucherWithTransactions>, today: LocalDate): HomeSt
         .partition { it.voucher.isExpired(today) }
     return HomeState(
         totalCents = usable.sumOf { it.balanceCents },
+        reminder = (usable + expired)
+            .filter { it.voucher.shownOn != null }
+            .maxWithOrNull(compareBy { it.voucher.shownOn }),
         next = usable.firstOrNull(),
         others = usable.drop(1),
         expired = expired,

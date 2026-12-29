@@ -12,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -19,8 +20,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** A transaction that was just saved, and the balance that it left. */
-data class SavedTransaction(val id: Long, val balanceCents: Long)
+/** A transaction that was just saved, the [voucher] as it was before, and the balance that it left. */
+data class SavedTransaction(val id: Long, val voucher: Voucher, val balanceCents: Long)
 
 class VouchersViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = (application as BonsApplication).database.vouchers()
@@ -46,8 +47,8 @@ class VouchersViewModel(application: Application) : AndroidViewModel(application
     /** Null until loaded. */
     val vouchers = dao.all().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
-    /** Null until loaded. */
-    val home = combine(dao.all(), today, ::homeState)
+    /** Null until loaded. Keeps [vouchers] up to date for the purchase screen, which can open from here. */
+    val home = combine(vouchers.filterNotNull(), today, ::homeState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     suspend fun importPdf(uri: Uri): VoucherReading = withPendingPdf { pdfs.import(uri) }
@@ -84,12 +85,20 @@ class VouchersViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val transaction =
                 VoucherTransaction(voucherId = item.voucher.id, spentCents = spentCents, date = LocalDate.now())
-            undoable.value = SavedTransaction(dao.insert(transaction), item.balanceCents - spentCents)
+            undoable.value = SavedTransaction(dao.spend(transaction), item.voucher, item.balanceCents - spentCents)
         }
     }
 
-    fun undo(transactionId: Long) {
-        viewModelScope.launch { dao.deleteTransaction(transactionId) }
+    fun undo(saved: SavedTransaction) {
+        viewModelScope.launch { dao.undo(saved.id, saved.voucher) }
+    }
+
+    fun remind(voucherId: Long) {
+        viewModelScope.launch { dao.setShownOn(voucherId, LocalDate.now()) }
+    }
+
+    fun dismissReminder(voucherId: Long) {
+        viewModelScope.launch { dao.setShownOn(voucherId, null) }
     }
 
     fun hasPdf(voucherId: Long): Boolean = pdfs.file(voucherId).exists()

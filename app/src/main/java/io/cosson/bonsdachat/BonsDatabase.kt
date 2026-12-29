@@ -1,6 +1,7 @@
 package io.cosson.bonsdachat
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.ColumnTypeConverter
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.Dao
@@ -37,6 +38,26 @@ interface VoucherDao {
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteTransaction(id: Long)
 
+    @Query("UPDATE vouchers SET shownOn = :date WHERE id = :id")
+    suspend fun setShownOn(id: Long, date: LocalDate?)
+
+    // A barcode shown again since the purchase has a newer date, which stays.
+    @Query("UPDATE vouchers SET shownOn = :date WHERE id = :id AND shownOn IS NULL")
+    suspend fun restoreShownOn(id: Long, date: LocalDate?)
+
+    @Transaction
+    suspend fun spend(transaction: VoucherTransaction): Long {
+        setShownOn(transaction.voucherId, null)
+        return insert(transaction)
+    }
+
+    /** [voucher] is as it was before the transaction. */
+    @Transaction
+    suspend fun undo(transactionId: Long, voucher: Voucher) {
+        deleteTransaction(transactionId)
+        restoreShownOn(voucher.id, voucher.shownOn)
+    }
+
     @Transaction
     suspend fun add(voucher: Voucher, spentCents: Long, today: LocalDate): Long {
         val id = insert(voucher)
@@ -55,7 +76,11 @@ class Converters {
     fun textToDate(text: String): LocalDate = LocalDate.parse(text)
 }
 
-@Database(entities = [Voucher::class, VoucherTransaction::class], version = 1)
+@Database(
+    entities = [Voucher::class, VoucherTransaction::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 @ColumnTypeConverters(Converters::class)
 abstract class BonsDatabase : RoomDatabase() {
     abstract fun vouchers(): VoucherDao

@@ -179,11 +179,11 @@ fun PurchaseScreen(item: VoucherWithTransactions, onSave: (spentCents: Long) -> 
     }
 }
 
-/** Keeps the second half of a double tap on the button that opened this screen from typing a digit. */
+/** Ignores the second half of a double tap on the button that opened this screen or changed [key]. */
 @Composable
-private fun Modifier.ignoreDoubleTap(): Modifier {
+fun Modifier.ignoreDoubleTap(key: Any? = null): Modifier {
     // Not dropUnlessResumed(): it lasts as long as the transition, which could lose the first digits.
-    val end = remember { SystemClock.uptimeMillis() + ViewConfiguration.getDoubleTapTimeout() }
+    val end = remember(key) { SystemClock.uptimeMillis() + ViewConfiguration.getDoubleTapTimeout() }
     return pointerInput(end) {
         awaitPointerEventScope {
             while (true) {
