@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "schedule": [
+    "* * 1 * *"
+  ],
+  "prHourlyLimit": 0,
+  "minimumReleaseAge": "3 days",
+  "nix": {
+    "enabled": true,
+    "description": "Flake inputs (git-refs) carry no release timestamp, so a minimum age would hold the flake.lock refresh forever",
+    "minimumReleaseAge": null,
+    "lockFileMaintenance": {
+      "enabled": true,
+      "schedule": [
+        "* * 1 * *"
+      ]
+    }
+  },
+  "packageRules": [
+    {
+      "description": "One pull request a month, because each merge publishes a release",
+      "matchPackageNames": [
+        "*"
+      ],
+      "groupName": "monthly updates"
+    }
+  ]
+}

@@ -20,6 +20,9 @@ installed again.
   lock (PIN, pattern or password), which encrypts the backup. Without both,
   nothing is backed up.
 - The original PDFs are not backed up. A restored voucher works without its PDF.
+- A restore lacks the changes made since the last backup. Android ignores a
+  backup made by a newer version of the app. Do not count on one made by an app
+  signed with another key either.
 - A direct transfer to a new phone copies the vouchers and their PDFs.
 
 ## Development shell
@@ -51,6 +54,9 @@ signed APK, unless it only changes Markdown files. Versions are
 The counter is one more than the highest release tag of the month, such as
 `v2026.12.1`. Do not delete the latest release tag of the current month, or its
 number would be reused.
+
+[Renovate](https://docs.renovatebot.com) proposes dependency updates on the
+first day of each month. Merging one of its pull requests publishes a release.
 
 The release job reads two repository secrets:
 
@@ -98,8 +104,11 @@ newest test build, whichever pull request it comes from.
 
 - When you share a PDF, both apps are listed under **Partager**. Check the name.
 - Android refuses an older build. To go back to one, uninstall **Bons (test)**
-  first, which deletes its vouchers. Do the same if a build does not open the
-  vouchers saved by another pull request with a newer database.
+  first, which deletes its vouchers.
+- If a build does not open the vouchers saved by another pull request with a
+  newer database, clear the storage of **Bons (test)** in the Android settings,
+  which deletes its vouchers. Uninstalling may not help: the backup can bring the
+  newer database back.
 
 The builds are signed with a throwaway key, never the release key, from two
 repository secrets: `TEST_KEYSTORE_BASE64` and `TEST_KEYSTORE_PASSWORD`. Without
