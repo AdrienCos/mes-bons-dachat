@@ -26,7 +26,7 @@ fun Voucher.expiryText(today: LocalDate, resources: Resources): String = when {
     else -> resources.getString(R.string.expires_on, formatDate(expiry))
 }
 
-private fun Resources.daysLeft(today: LocalDate, expiry: LocalDate): String =
+fun Resources.daysLeft(today: LocalDate, expiry: LocalDate): String =
     when (val days = ChronoUnit.DAYS.between(today, expiry)) {
         0L -> getString(R.string.expires_today)
         1L -> getString(R.string.expires_tomorrow)

@@ -7,16 +7,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -35,7 +38,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,57 +60,65 @@ fun HomeScreen(
     onAdd: () -> Unit,
     onOpen: (Long) -> Unit,
     onRecordPurchase: (Long) -> Unit,
+    onMarkEmpty: (VoucherWithTransactions) -> Unit,
     onNotUsed: (Long) -> Unit,
     onOpenArchive: () -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .ignoreDoubleTap(state.reminder?.voucher?.id to confirming),
         bottomBar = {
-            // Ignores the second half of a double tap on « Enregistrer », which is at the same place.
-            if (state.next == null) {
-                BottomButton(stringResource(R.string.add_voucher), onClick = dropUnlessResumed { choosing = true })
-            } else {
-                BottomButton(
+            // All ignore the second half of a double tap on « Enregistrer », which is at the same place.
+            when {
+                state.reminder != null -> ReminderPanel(
+                    item = state.reminder,
+                    today = state.today,
+                    onRecordPurchase = dropUnlessResumed { onRecordPurchase(state.reminder.voucher.id) },
+                    onMarkEmpty = dropUnlessResumed { confirming = true },
+                    onNotUsed = dropUnlessResumed { onNotUsed(state.reminder.voucher.id) },
+                )
+                state.next != null -> BottomButton(
                     text = stringResource(R.string.show_barcode),
                     onClick = dropUnlessResumed { onOpen(state.next.voucher.id) },
                 )
+                state.expired.isNotEmpty() ->
+                    BottomButton(stringResource(R.string.add_voucher), onClick = dropUnlessResumed { choosing = true })
+                else -> Column {
+                    OutlinedBottomButton(stringResource(R.string.enter_by_hand), dropUnlessResumed(block = onAdd))
+                    BottomButton(stringResource(R.string.import_pdf), dropUnlessResumed(block = onImport))
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { insets ->
-        LazyColumn(
-            Modifier
-                .padding(insets)
-                .ignoreDoubleTap(state.reminder?.voucher?.id),
-        ) {
-            item { Header(state.totalCents, onAdd = { choosing = true }) }
-            state.reminder?.let { shown ->
-                item {
-                    ReminderCard(
-                        item = shown,
-                        today = state.today,
-                        onNotUsed = { onNotUsed(shown.voucher.id) },
-                        onRecordPurchase = dropUnlessResumed { onRecordPurchase(shown.voucher.id) },
-                    )
-                }
+        LazyColumn(Modifier.padding(insets)) {
+            if (state.next == null && state.expired.isEmpty()) {
+                item { EmptyHome(hasArchive = state.emptyCount > 0) }
+            } else {
+                item { Header(state.totalCents, onAdd = { choosing = true }) }
             }
             state.next?.let { next ->
                 item { NextVoucher(next, state.today, onClick = { onOpen(next.voucher.id) }) }
             }
-            if (state.next == null && state.expired.isEmpty()) {
-                item { SecondaryText(stringResource(R.string.home_empty)) }
-            }
             if (state.others.isNotEmpty()) {
-                item { SecondaryText(stringResource(R.string.home_others_label)) }
+                item { ListHeader(R.string.home_others_label, R.string.home_expires_on) }
             }
-            items(state.others + state.expired, key = { it.voucher.id }) {
+            items(state.others, key = { it.voucher.id }) {
+                VoucherRow(it, state.today, onClick = { onOpen(it.voucher.id) })
+            }
+            if (state.expired.isNotEmpty()) {
+                item { ListHeader(R.string.home_expired_label, R.string.home_expired_on) }
+            }
+            items(state.expired, key = { it.voucher.id }) {
                 VoucherRow(it, state.today, onClick = { onOpen(it.voucher.id) })
             }
             if (state.emptyCount > 0) {
                 item {
-                    ClickableRow(onOpenArchive) {
+                    ClickableRow(onOpenArchive, chevron = true) {
                         Text(
                             text = pluralStringResource(
                                 R.plurals.home_empty_vouchers,
@@ -119,6 +133,16 @@ fun HomeScreen(
         }
     }
 
+    if (confirming && state.reminder != null) {
+        MarkEmptyDialog(
+            balanceCents = state.reminder.balanceCents,
+            onConfirm = {
+                confirming = false
+                onMarkEmpty(state.reminder)
+            },
+            onDismiss = { confirming = false },
+        )
+    }
     if (choosing) {
         AddSheet(
             onImport = {
@@ -179,48 +203,113 @@ private fun Header(totalCents: Long, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun ReminderCard(
+private fun EmptyHome(hasArchive: Boolean) {
+    // Starts where the ticket of the next voucher is.
+    Column(Modifier.padding(top = 76.dp)) {
+        EmptyTicket(stringResource(if (hasArchive) R.string.home_all_spent else R.string.home_first_voucher))
+        SecondaryText(stringResource(R.string.home_how_to_share, stringResource(R.string.app_name)))
+        if (hasArchive) HorizontalDivider(Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable
+private fun ReminderPanel(
     item: VoucherWithTransactions,
     today: LocalDate,
-    onNotUsed: () -> Unit,
     onRecordPurchase: () -> Unit,
+    onMarkEmpty: () -> Unit,
+    onNotUsed: () -> Unit,
 ) {
     val shownOn = item.voucher.shownOn ?: return
     val balance = formatEuros(item.balanceCents)
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.reminder_title), style = MaterialTheme.typography.titleLarge)
+        Column(
+            Modifier
+                .navigationBarsPadding()
+                .padding(top = 20.dp, bottom = 12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.reminder_title),
+                modifier = Modifier.padding(horizontal = 20.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
             Text(
                 text = when (shownOn) {
                     today -> stringResource(R.string.reminder_today, balance)
                     today.minusDays(1) -> stringResource(R.string.reminder_yesterday, balance)
                     else -> stringResource(R.string.reminder_on, balance, formatDate(shownOn))
                 },
+                modifier = Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            BottomButton(stringResource(R.string.record_purchase), onRecordPurchase)
             Row(
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val button = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                OutlinedButton(
-                    onClick = onNotUsed,
-                    modifier = button,
-                    shape = MaterialTheme.shapes.large,
-                    border = outlinedBorder(),
-                ) {
-                    Text(stringResource(R.string.reminder_not_used), textAlign = TextAlign.Center)
-                }
-                Button(onClick = onRecordPurchase, modifier = button, shape = MaterialTheme.shapes.large) {
-                    Text(stringResource(R.string.reminder_record), textAlign = TextAlign.Center)
+                PanelButton(R.string.mark_empty, onMarkEmpty)
+                PanelButton(R.string.reminder_not_used, onNotUsed)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.PanelButton(@StringRes text: Int, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier
+            .weight(1f)
+            .heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.large,
+        border = outlinedBorder(),
+    ) {
+        Text(stringResource(text), textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun NextVoucher(item: VoucherWithTransactions, today: LocalDate, onClick: () -> Unit) {
+    val expiry = item.voucher.expiry
+    val soon = item.voucher.expiresSoon(today)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        shape = RoundedCornerShape(ticketCorner),
+        color = MaterialTheme.colorScheme.primary,
+    ) {
+        Column {
+            Column(Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp)) {
+                Text(stringResource(R.string.home_next_label), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = formatEuros(item.balanceCents),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 88.sp),
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 1.em,
+                    maxLines = 1,
+                )
+            }
+            TicketLine(MaterialTheme.colorScheme.inversePrimary)
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (soon) {
+                    ExpiryChip(item.voucher, today, LocalResources.current.daysLeft(today, expiry))
+                    Text(formatDate(expiry), style = MaterialTheme.typography.bodyLarge)
+                } else {
+                    Text(
+                        text = stringResource(R.string.expires_on, formatDate(expiry)),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
             }
         }
@@ -228,58 +317,59 @@ private fun ReminderCard(
 }
 
 @Composable
-private fun NextVoucher(item: VoucherWithTransactions, today: LocalDate, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primary,
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-            Text(stringResource(R.string.home_next_label), style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = formatEuros(item.balanceCents),
-                autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 96.sp),
-                fontWeight = FontWeight.Bold,
-                lineHeight = 1.2.em,
-                maxLines = 1,
-            )
-            ExpiryText(item.voucher, today)
-        }
+private fun ListHeader(@StringRes start: Int, @StringRes end: Int) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        SecondaryText(stringResource(start))
+        SecondaryText(stringResource(end))
     }
 }
 
 @Composable
 private fun VoucherRow(item: VoucherWithTransactions, today: LocalDate, onClick: () -> Unit) {
+    val expired = item.voucher.isExpired(today)
+    val date = formatDate(item.voucher.expiry)
+    val muted = if (expired) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
     ClickableRow(onClick) {
         Text(
             text = formatEuros(item.balanceCents),
+            color = muted,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
         )
-        ExpiryText(item.voucher, today)
+        if (expired) {
+            Text(date, color = muted, style = MaterialTheme.typography.bodyLarge)
+        } else {
+            ExpiryChip(item.voucher, today, date)
+        }
     }
 }
 
 @Composable
-fun ClickableRow(onClick: () -> Unit, content: @Composable FlowRowScope.() -> Unit) {
-    FlowRow(
+fun ClickableRow(onClick: () -> Unit, chevron: Boolean = false, content: @Composable FlowRowScope.() -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 66.dp)
+            .heightIn(min = 60.dp)
             .padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.Center,
-        itemVerticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+        if (chevron) {
+            Icon(
+                painter = painterResource(R.drawable.ic_back),
+                contentDescription = null,
+                modifier = Modifier.rotate(180f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     HorizontalDivider()
-}
-
-@Composable
-private fun ExpiryText(voucher: Voucher, today: LocalDate) {
-    val text = if (voucher.isExpired(today)) R.string.expired_on else R.string.expires_on
-    ExpiryChip(voucher, today, stringResource(text, formatDate(voucher.expiry)))
 }
 
 /** Shows [text], highlighted when [voucher] is expired or expires soon. */

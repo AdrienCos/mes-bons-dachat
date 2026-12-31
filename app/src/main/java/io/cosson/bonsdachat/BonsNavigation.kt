@@ -121,6 +121,7 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                     onAdd = { navController.navigate(VoucherRoute()) { launchSingleTop = true } },
                     onOpen = { navController.navigate(TillRoute(it)) { launchSingleTop = true } },
                     onRecordPurchase = { navController.navigate(PurchaseRoute(it)) { launchSingleTop = true } },
+                    onMarkEmpty = { viewModel.spend(it, it.balanceCents) },
                     onNotUsed = viewModel::dismissReminder,
                     onOpenArchive = { navController.navigate(ArchiveRoute) { launchSingleTop = true } },
                 )
