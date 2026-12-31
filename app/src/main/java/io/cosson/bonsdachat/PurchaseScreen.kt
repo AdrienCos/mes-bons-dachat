@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -30,13 +31,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -79,6 +83,7 @@ fun PurchaseScreen(item: VoucherWithTransactions, onSave: (spentCents: Long) -> 
             SaveBar(
                 error = error?.message,
                 typedAmount = typed,
+                text = check.saveText(LocalResources.current),
                 onSave = {
                     when (check) {
                         is PurchaseCheck.Refused -> saveRefused = true
@@ -104,7 +109,6 @@ fun PurchaseScreen(item: VoucherWithTransactions, onSave: (spentCents: Long) -> 
                         onClick = {
                             if (mode != choice) {
                                 mode = choice
-                                typed.value = null
                                 saveRefused = false
                             }
                         },
@@ -116,11 +120,24 @@ fun PurchaseScreen(item: VoucherWithTransactions, onSave: (spentCents: Long) -> 
                 }
             }
             TypedAmount(stringResource(mode.amountLabel), typed.value, isError = error != null)
-            AmountRow(stringResource(R.string.current_balance), formatEuros(balanceCents))
             AmountRow(
-                label = stringResource(if (mode == PurchaseMode.SPENT) R.string.new_balance else R.string.spent),
-                amount = amountOrDash(deducedCents),
+                label = stringResource(R.string.current_balance),
+                amount = formatEuros(balanceCents),
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
+            if (check is PurchaseCheck.Correction) {
+                DeducedAmount(
+                    label = stringResource(R.string.correction_of),
+                    amount = "+" + formatEuros(-check.spentCents),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                )
+            } else {
+                DeducedAmount(
+                    label = stringResource(if (mode == PurchaseMode.SPENT) R.string.will_be_left else R.string.deduced_spent),
+                    amount = amountOrDash(deducedCents),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                )
+            }
         }
     }
 
@@ -165,6 +182,18 @@ fun PurchaseScreen(item: VoucherWithTransactions, onSave: (spentCents: Long) -> 
     }
 }
 
+@Composable
+private fun DeducedAmount(label: String, amount: String, color: Color) {
+    Surface(color = color, shape = MaterialTheme.shapes.medium) {
+        AmountRow(
+            label = label,
+            amount = amount,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.titleLarge,
+        )
+    }
+}
+
 /** Ignores the second half of a double tap on the button that opened this screen or changed [key]. */
 @Composable
 fun Modifier.ignoreDoubleTap(key: Any? = null): Modifier {
@@ -179,7 +208,7 @@ fun Modifier.ignoreDoubleTap(key: Any? = null): Modifier {
     }
 }
 
-/** Shows an amount that is typed with a [Numpad]. */
+/** Shows an amount that is typed with a [Numpad]. An empty one is a grey zero. */
 @Composable
 fun TypedAmount(label: String, cents: Long?, isError: Boolean) {
     Text(
@@ -189,10 +218,14 @@ fun TypedAmount(label: String, cents: Long?, isError: Boolean) {
         textAlign = TextAlign.Center,
     )
     Text(
-        text = amountOrDash(cents),
+        text = formatEuros(cents ?: 0),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 72.sp),
-        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        color = when {
+            isError -> MaterialTheme.colorScheme.error
+            cents == null -> MaterialTheme.colorScheme.outline
+            else -> MaterialTheme.colorScheme.onSurface
+        },
         fontWeight = FontWeight.Bold,
         lineHeight = 1.2.em,
         maxLines = 1,
@@ -203,12 +236,17 @@ fun TypedAmount(label: String, cents: Long?, isError: Boolean) {
 fun amountOrDash(cents: Long?): String = cents?.let(::formatEuros) ?: stringResource(R.string.no_amount)
 
 @Composable
-fun AmountRow(label: String, amount: String) {
+fun AmountRow(
+    label: String,
+    amount: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+) {
     FlowRow(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(amount, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+        Text(label, style = style)
+        Text(amount, style = style, fontWeight = FontWeight.Bold)
     }
 }

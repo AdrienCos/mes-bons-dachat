@@ -3,8 +3,6 @@ package io.cosson.bonsdachat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
@@ -21,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -28,10 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
+import java.time.LocalDate
 
 @Composable
 fun TillScreen(
     item: VoucherWithTransactions,
+    today: LocalDate,
     hasPdf: Boolean,
     onShown: () -> Unit,
     onEdit: () -> Unit,
@@ -51,21 +52,15 @@ fun TillScreen(
         bottomBar = {
             // Both ignore the second half of a double tap on the home screen.
             Column {
-                OutlinedButton(
-                    onClick = dropUnlessResumed(block = onRecordPurchase),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .heightIn(min = 64.dp),
-                    shape = MaterialTheme.shapes.large,
-                ) {
-                    Text(stringResource(R.string.record_purchase), style = MaterialTheme.typography.titleMedium)
-                }
-                BottomButton(
+                OutlinedBottomButton(
                     text = stringResource(R.string.mark_empty),
                     onClick = dropUnlessResumed { confirming = true },
                     // Its history can empty the voucher.
                     enabled = item.balanceCents > 0,
+                )
+                BottomButton(
+                    text = stringResource(R.string.record_purchase),
+                    onClick = dropUnlessResumed(block = onRecordPurchase),
                 )
             }
         },
@@ -97,15 +92,18 @@ fun TillScreen(
                     maxLines = 1,
                 )
             }
+            ExpiryChip(item.voucher, today, item.voucher.expiryText(today, LocalResources.current))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = dropUnlessResumed(block = onOpenHistory)) {
+                OutlinedButton(onClick = dropUnlessResumed(block = onOpenHistory), border = outlinedBorder()) {
                     Text(stringResource(R.string.history))
                 }
                 if (hasPdf) {
-                    OutlinedButton(onClick = onOpenPdf) { Text(stringResource(R.string.open_pdf)) }
+                    OutlinedButton(onClick = onOpenPdf, border = outlinedBorder()) {
+                        Text(stringResource(R.string.open_pdf))
+                    }
                 }
             }
         }

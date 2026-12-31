@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,13 +104,7 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
             val state by viewModel.home.collectAsStateWithLifecycle()
             val undoable by viewModel.undoable.collectAsStateWithLifecycle()
             val snackbar = remember { SnackbarHostState() }
-            val message = undoable?.let {
-                if (it.balanceCents == 0L) {
-                    stringResource(R.string.marked_empty)
-                } else {
-                    stringResource(R.string.purchase_saved, formatEuros(it.balanceCents))
-                }
-            }
+            val message = undoable?.message(LocalResources.current)
             val undo = stringResource(R.string.cancel)
             // Leaving this screen cancels the message, which is then shown again on return.
             LaunchedEffect(undoable) {
@@ -134,9 +129,11 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
         composable<TillRoute> { entry ->
             val id = entry.toRoute<TillRoute>().id
             val vouchers by viewModel.vouchers.collectAsStateWithLifecycle()
+            val today by viewModel.today.collectAsStateWithLifecycle(LocalDate.now())
             vouchers?.find { it.voucher.id == id }?.let { item ->
                 TillScreen(
                     item = item,
+                    today = today,
                     hasPdf = remember { viewModel.hasPdf(id) },
                     onShown = { viewModel.remind(id) },
                     onEdit = { navController.navigate(VoucherRoute(id)) { launchSingleTop = true } },

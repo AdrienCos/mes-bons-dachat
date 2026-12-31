@@ -211,7 +211,12 @@ private fun ReminderCard(
                 val button = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                OutlinedButton(onClick = onNotUsed, modifier = button, shape = MaterialTheme.shapes.large) {
+                OutlinedButton(
+                    onClick = onNotUsed,
+                    modifier = button,
+                    shape = MaterialTheme.shapes.large,
+                    border = outlinedBorder(),
+                ) {
                     Text(stringResource(R.string.reminder_not_used), textAlign = TextAlign.Center)
                 }
                 Button(onClick = onRecordPurchase, modifier = button, shape = MaterialTheme.shapes.large) {
@@ -273,9 +278,15 @@ fun ClickableRow(onClick: () -> Unit, content: @Composable FlowRowScope.() -> Un
 
 @Composable
 private fun ExpiryText(voucher: Voucher, today: LocalDate) {
-    val expired = voucher.isExpired(today)
+    val text = if (voucher.isExpired(today)) R.string.expired_on else R.string.expires_on
+    ExpiryChip(voucher, today, stringResource(text, formatDate(voucher.expiry)))
+}
+
+/** Shows [text], highlighted when [voucher] is expired or expires soon. */
+@Composable
+fun ExpiryChip(voucher: Voucher, today: LocalDate, text: String) {
     val background = when {
-        expired -> MaterialTheme.colorScheme.errorContainer
+        voucher.isExpired(today) -> MaterialTheme.colorScheme.errorContainer
         voucher.expiresSoon(today) -> MaterialTheme.colorScheme.tertiaryContainer
         else -> null
     }
@@ -285,10 +296,7 @@ private fun ExpiryText(voucher: Voucher, today: LocalDate) {
         shape = MaterialTheme.shapes.small,
     ) {
         Text(
-            text = stringResource(
-                if (expired) R.string.expired_on else R.string.expires_on,
-                formatDate(voucher.expiry),
-            ),
+            text = text,
             modifier = if (background == null) Modifier else Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             style = MaterialTheme.typography.bodyLarge,
         )
