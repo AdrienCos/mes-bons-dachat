@@ -61,4 +61,8 @@ data class VoucherWithTransactions(
     /** The transactions, most recent first. */
     val history
         get() = transactions.sortedWith(compareByDescending(VoucherTransaction::date).thenByDescending { it.id })
+
+    /** The [history], each transaction with the balance it left. */
+    val historyWithBalances
+        get() = history.zip(history.runningFold(balanceCents) { balance, next -> balance + next.spentCents })
 }

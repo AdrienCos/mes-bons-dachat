@@ -56,6 +56,25 @@ class HistoryCheckTest {
     }
 
     @Test
+    fun `a correction can change, but the balance stays between zero and the initial amount`() {
+        val item = voucher(-2000, 9000)
+        assertNull(item.newAmount(-1))
+        assertNull(item.newAmount(-9000))
+        assertEquals(HistoryError.BALANCE_ABOVE_INITIAL, item.newAmount(-9001))
+        val spentSince = voucher(-2000, 3000, 8500)
+        assertNull(spentSince.newAmount(-1500))
+        assertEquals(HistoryError.BALANCE_BELOW_ZERO, spentSince.newAmount(-1499))
+    }
+
+    @Test
+    fun `gives the balance after each transaction, most recent first`() {
+        assertEquals(
+            listOf(4L to 5055L, 3L to 6285L, 2L to 5785L, 1L to 7660L),
+            voucher(2340, 1875, -500, 1230).historyWithBalances.map { (transaction, balance) -> transaction.id to balance },
+        )
+    }
+
+    @Test
     fun `the balance after a change`() {
         val item = voucher(3000, 5000)
         assertEquals(4000L, item.balanceWith(item.transactions.first(), 1000))

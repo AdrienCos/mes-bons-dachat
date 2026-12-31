@@ -19,8 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
+import kotlin.math.absoluteValue
 
-/** Changes the amount of a purchase, or deletes it. */
+/** Changes the amount of a purchase or a correction, or deletes it. */
 @Composable
 fun TransactionScreen(
     item: VoucherWithTransactions,
@@ -29,17 +30,20 @@ fun TransactionScreen(
     onDelete: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val typed = rememberSaveable { mutableStateOf<Long?>(transaction.spentCents) }
+    val typed = rememberSaveable { mutableStateOf<Long?>(transaction.spentCents.absoluteValue) }
     var saveRefused by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
 
-    val error = checkNewAmount(item, transaction, typed.value)
+    // A correction is typed without its sign.
+    val spentCents = typed.value?.let { if (transaction.isCorrection) -it else it }
+    val error = checkNewAmount(item, transaction, spentCents)
     val shownError = error?.takeIf { saveRefused }
 
     Scaffold(
         modifier = Modifier.ignoreDoubleTap(),
         topBar = {
-            BackTopBar(stringResource(R.string.edit_purchase), onBack) {
+            val title = if (transaction.isCorrection) R.string.edit_correction else R.string.edit_purchase
+            BackTopBar(stringResource(title), onBack) {
                 TextButton(onClick = { deleting = true }) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
@@ -50,7 +54,6 @@ fun TransactionScreen(
                 error = shownError?.message,
                 typedAmount = typed,
                 onSave = dropUnlessResumed {
-                    val spentCents = typed.value
                     if (error == null && spentCents != null) onSave(spentCents) else saveRefused = true
                 },
             )
@@ -65,13 +68,16 @@ fun TransactionScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             TypedAmount(
-                label = stringResource(R.string.spent_on, formatDate(transaction.date)),
+                label = stringResource(
+                    if (transaction.isCorrection) R.string.correction_on else R.string.spent_on,
+                    formatDate(transaction.date),
+                ),
                 cents = typed.value,
                 isError = shownError != null,
             )
             AmountRow(
                 label = stringResource(R.string.new_balance),
-                amount = amountOrDash(typed.value?.let { item.balanceWith(transaction, it) }?.takeIf { it >= 0 }),
+                amount = amountOrDash(spentCents?.let { item.balanceWith(transaction, it) }?.takeIf { it >= 0 }),
             )
         }
     }

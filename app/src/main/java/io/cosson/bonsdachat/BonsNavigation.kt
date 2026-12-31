@@ -172,7 +172,6 @@ fun BonsNavigation(viewModel: VouchersViewModel = viewModel()) {
                     item = item,
                     onEdit = { navController.navigate(VoucherRoute(id)) { launchSingleTop = true } },
                     onOpen = { navController.navigate(TransactionRoute(id, it)) { launchSingleTop = true } },
-                    onDelete = viewModel::delete,
                     // To the till or the archive.
                     onBack = dropUnlessResumed { navController.popBackStack() },
                 )
