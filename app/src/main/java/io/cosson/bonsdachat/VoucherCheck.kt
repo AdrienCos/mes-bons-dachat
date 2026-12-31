@@ -3,15 +3,17 @@ package io.cosson.bonsdachat
 import androidx.annotation.StringRes
 import java.time.LocalDate
 
-enum class VoucherError(@StringRes val message: Int) {
-    NUMBER_MISSING(R.string.error_number_missing),
-    NUMBER_NOT_DIGITS(R.string.error_number_not_digits),
-    INITIAL_MISSING(R.string.error_initial_missing),
-    INITIAL_NOT_POSITIVE(R.string.error_initial_not_positive),
-    INITIAL_BELOW_SPENT(R.string.error_initial_below_spent),
-    EXPIRY_MISSING(R.string.error_expiry_missing),
-    BALANCE_NOT_POSITIVE(R.string.error_balance_not_positive),
-    BALANCE_ABOVE_INITIAL(R.string.error_balance_above_initial),
+enum class VoucherField { NUMBER, INITIAL, EXPIRY, BALANCE }
+
+enum class VoucherError(val field: VoucherField, @StringRes val message: Int) {
+    NUMBER_MISSING(VoucherField.NUMBER, R.string.error_number_missing),
+    NUMBER_NOT_DIGITS(VoucherField.NUMBER, R.string.error_number_not_digits),
+    INITIAL_MISSING(VoucherField.INITIAL, R.string.error_initial_missing),
+    INITIAL_NOT_POSITIVE(VoucherField.INITIAL, R.string.error_initial_not_positive),
+    INITIAL_BELOW_SPENT(VoucherField.INITIAL, R.string.error_initial_below_spent),
+    EXPIRY_MISSING(VoucherField.EXPIRY, R.string.error_expiry_missing),
+    BALANCE_NOT_POSITIVE(VoucherField.BALANCE, R.string.error_balance_not_positive),
+    BALANCE_ABOVE_INITIAL(VoucherField.BALANCE, R.string.error_balance_above_initial),
 }
 
 sealed interface VoucherCheck {

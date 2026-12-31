@@ -1,17 +1,22 @@
 package io.cosson.bonsdachat
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DisplayMode
@@ -19,9 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,15 +33,20 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.getSelectedDate
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,19 +66,27 @@ fun VoucherScreen(
     onDelete: (Voucher) -> Unit,
     onBack: () -> Unit,
 ) {
-    var number by rememberSaveable { mutableStateOf((original?.voucher?.number ?: reading?.number).orEmpty()) }
+    val number = rememberTextFieldState((original?.voucher?.number ?: reading?.number).orEmpty())
     val initial = rememberSaveable { mutableStateOf(original?.voucher?.initialCents ?: reading?.initialCents) }
     var expiry by rememberSaveable { mutableStateOf(original?.voucher?.expiry ?: reading?.expiry) }
     val balance = rememberSaveable { mutableStateOf<Long?>(null) }
     var typedAmount by remember { mutableStateOf<MutableState<Long?>?>(null) }
-    var saveRefused by rememberSaveable { mutableStateOf(false) }
+    var refusals by rememberSaveable { mutableIntStateOf(0) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var confirmingNumber by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
     val spentCents = original?.spentCents ?: 0
-    val check = checkVoucher(number, initial.value, expiry, balance.value, alreadySpentCents = spentCents)
-    val error = (check as? VoucherCheck.Refused)?.error?.takeIf { saveRefused }
+    val check = checkVoucher(number.text.toString(), initial.value, expiry, balance.value, alreadySpentCents = spentCents)
+    val error = (check as? VoucherCheck.Refused)?.error?.takeIf { refusals > 0 }
+
+    @Composable
+    fun errorOf(field: VoucherField) = error?.takeIf { it.field == field }?.let { stringResource(it.message) }
+
+    val refusedField = remember { BringIntoViewRequester() }
+    LaunchedEffect(refusals) { refusedField.bringIntoView() }
+    fun scrolledTo(field: VoucherField) =
+        if (error?.field == field) Modifier.bringIntoViewRequester(refusedField) else Modifier
 
     val focusManager = LocalFocusManager.current
     val onAmountFocus = { amount: MutableState<Long?>, focused: Boolean ->
@@ -100,7 +116,7 @@ fun VoucherScreen(
     Scaffold(
         modifier = Modifier
             .imePadding()
-            .ignoreDoubleTap(),
+            .ignoreDoubleTap(pickingDate),
         topBar = {
             TopAppBar(
                 title = {
@@ -122,11 +138,14 @@ fun VoucherScreen(
         },
         bottomBar = {
             SaveBar(
-                error = error?.message,
+                error = null,
                 typedAmount = typedAmount,
                 onSave = {
                     when (check) {
-                        is VoucherCheck.Refused -> saveRefused = true
+                        is VoucherCheck.Refused -> {
+                            focusManager.clearFocus()
+                            refusals++
+                        }
                         is VoucherCheck.Accepted ->
                             if (check.number != original?.voucher?.number &&
                                 (!passesLuhn(check.number) || others.any { it.voucher.number == check.number })
@@ -148,49 +167,34 @@ fun VoucherScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             reading?.let { ReadingNotice(it) }
-            OutlinedTextField(
-                value = number,
-                onValueChange = { number = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.number_label)) },
-                isError = error in setOf(VoucherError.NUMBER_MISSING, VoucherError.NUMBER_NOT_DIGITS),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-            )
+            NumberField(number, errorOf(VoucherField.NUMBER), scrolledTo(VoucherField.NUMBER))
             AmountField(
                 cents = initial.value,
                 label = stringResource(R.string.initial_label),
-                isError = error in setOf(
-                    VoucherError.INITIAL_MISSING,
-                    VoucherError.INITIAL_NOT_POSITIVE,
-                    VoucherError.INITIAL_BELOW_SPENT,
-                ),
+                error = errorOf(VoucherField.INITIAL),
                 onFocusChange = { onAmountFocus(initial, it) },
+                modifier = scrolledTo(VoucherField.INITIAL),
             )
             if (spentCents > 0) {
                 Text(stringResource(R.string.already_spent, formatEuros(spentCents)))
             }
-            OutlinedButton(
+            DateField(
+                date = expiry,
+                error = errorOf(VoucherField.EXPIRY),
                 onClick = {
                     focusManager.clearFocus()
                     pickingDate = true
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-                shape = OutlinedTextFieldDefaults.shape,
-            ) {
-                Text(
-                    text = expiry?.let { stringResource(R.string.expires_on, formatDate(it)) }
-                        ?: stringResource(R.string.pick_expiry),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
+                modifier = scrolledTo(VoucherField.EXPIRY),
+            )
             if (original == null) {
                 AmountField(
                     cents = balance.value,
                     label = stringResource(R.string.balance_label),
-                    isError = error in setOf(VoucherError.BALANCE_NOT_POSITIVE, VoucherError.BALANCE_ABOVE_INITIAL),
+                    error = errorOf(VoucherField.BALANCE),
                     onFocusChange = { onAmountFocus(balance, it) },
+                    modifier = scrolledTo(VoucherField.BALANCE),
+                    help = stringResource(R.string.balance_help),
                 )
             }
         }
@@ -225,7 +229,7 @@ fun VoucherScreen(
                 Text(
                     stringResource(
                         R.string.delete_text,
-                        original.voucher.number,
+                        groupDigits(original.voucher.number),
                         formatEuros(original.balanceCents),
                     ),
                 )
@@ -278,6 +282,45 @@ private fun ReadingNotice(reading: VoucherReading) {
     }
 }
 
+@Composable
+private fun NumberField(number: TextFieldState, error: String?, modifier: Modifier) {
+    val digits = number.text.count(Char::isDigit)
+    val count = if (digits > 0) pluralStringResource(R.plurals.digit_count, digits, digits) else null
+    OutlinedTextField(
+        state = number,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.number_label)) },
+        supportingText = (error ?: count)?.let { { Text(it) } },
+        isError = error != null,
+        inputTransformation = RemoveSpaces,
+        outputTransformation = GroupDigits,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+    )
+}
+
+@Composable
+private fun DateField(date: LocalDate?, error: String?, onClick: () -> Unit, modifier: Modifier) {
+    OutlinedTextField(
+        value = date?.let(::formatDate).orEmpty(),
+        onValueChange = {},
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(onClick) {
+                // A text field ignores clickable. The initial pass gets the tap before the field takes the focus.
+                awaitEachGesture {
+                    awaitFirstDown(pass = PointerEventPass.Initial).consume()
+                    if (waitForUpOrCancellation(PointerEventPass.Initial) != null) onClick()
+                }
+            },
+        readOnly = true,
+        label = { Text(stringResource(R.string.expiry_label)) },
+        trailingIcon = { Icon(painterResource(R.drawable.ic_calendar), contentDescription = null) },
+        supportingText = error?.let { { Text(it) } },
+        isError = error != null,
+        singleLine = true,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExpiryDialog(expiry: LocalDate?, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
@@ -305,8 +348,6 @@ private fun NumberWarning(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = duplicate?.let { MaterialTheme.colorScheme.errorContainer }
-            ?: AlertDialogDefaults.containerColor,
         title = {
             Text(stringResource(if (duplicate != null) R.string.duplicate_title else R.string.suspicious_title))
         },

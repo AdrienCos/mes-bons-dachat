@@ -91,10 +91,11 @@
     <string name="edit_voucher">Modifier le bon</string>
     <string name="number_label">Numéro</string>
     <string name="initial_label">Montant initial</string>
-    <string name="balance_label">Solde actuel, si déjà entamé (facultatif)</string>
+    <string name="balance_label">Solde actuel (facultatif)</string>
+    <string name="balance_help">Laissez vide si le bon n’a jamais servi.</string>
     <string name="double_zero">Double zéro</string>
     <string name="delete_digit">Effacer le dernier chiffre</string>
-    <string name="pick_expiry">Choisir la date d’expiration</string>
+    <string name="expiry_label">Date d’expiration</string>
     <string name="already_spent">Déjà dépensé&#160;: %1$s</string>
     <string name="save">Enregistrer</string>
     <string name="delete">Supprimer</string>
@@ -121,6 +122,11 @@
         <item quantity="one">%1$s dépensé</item>
         <item quantity="many">%1$s dépensés</item>
         <item quantity="other">%1$s dépensés</item>
+    </plurals>
+    <plurals name="digit_count">
+        <item quantity="one">%1$d chiffre</item>
+        <item quantity="many">%1$d chiffres</item>
+        <item quantity="other">%1$d chiffres</item>
     </plurals>
     <plurals name="home_empty_vouchers">
         <item quantity="one">Voir %1$d bon vide</item>
