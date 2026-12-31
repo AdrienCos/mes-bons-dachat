@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 
 enum class PurchaseMode(@StringRes val title: Int, @StringRes val amountLabel: Int) {
     NEW_BALANCE(R.string.new_balance, R.string.new_balance_label),
-    SPENT(R.string.spent, R.string.spent),
+    SPENT(R.string.spent, R.string.reminder_title),
 }
 
 enum class PurchaseError(@StringRes val message: Int) {

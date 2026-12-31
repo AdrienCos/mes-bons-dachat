@@ -31,7 +31,7 @@ class VouchersViewModel(application: Application) : AndroidViewModel(application
     private val pendingPdfLock = Mutex()
 
     // Restarts whenever the app comes back to the foreground.
-    private val today = flow {
+    val today = flow {
         while (true) {
             emit(LocalDate.now())
             delay(1.minutes)
