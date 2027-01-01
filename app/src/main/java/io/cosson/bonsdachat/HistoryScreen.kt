@@ -1,20 +1,20 @@
 package io.cosson.bonsdachat
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -25,14 +25,10 @@ fun HistoryScreen(
     item: VoucherWithTransactions,
     onEdit: () -> Unit,
     onOpen: (transactionId: Long) -> Unit,
-    onDelete: (VoucherTransaction) -> Unit,
     onBack: () -> Unit,
 ) {
-    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
-
     Scaffold(
-        // Also when the dialog closes, above another row.
-        modifier = Modifier.ignoreDoubleTap(deletingId),
+        modifier = Modifier.ignoreDoubleTap(),
         topBar = {
             BackTopBar(stringResource(R.string.history), onBack) {
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
@@ -41,51 +37,71 @@ fun HistoryScreen(
     ) { insets ->
         LazyColumn(Modifier.padding(insets)) {
             item {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                    AmountRow(stringResource(R.string.initial_label), formatEuros(item.voucher.initialCents))
-                    AmountRow(stringResource(R.string.balance_left), formatEuros(item.balanceCents))
-                }
+                BalanceHeader(item.balanceCents, item.voucher.initialCents)
                 HorizontalDivider()
             }
             if (item.transactions.isEmpty()) {
                 item { SecondaryText(stringResource(R.string.history_empty)) }
             }
-            items(item.history, key = { it.id }) {
-                TransactionRow(it, onClick = { if (it.isCorrection) deletingId = it.id else onOpen(it.id) })
+            items(item.historyWithBalances, key = { (transaction) -> transaction.id }) { (transaction, balanceCents) ->
+                TransactionRow(transaction, balanceCents, onClick = { onOpen(transaction.id) })
             }
         }
     }
+}
 
-    item.transactions.find { it.id == deletingId }?.let { transaction ->
-        DeleteTransactionDialog(
-            item = item,
-            transaction = transaction,
-            onConfirm = {
-                deletingId = null
-                onDelete(transaction)
-            },
-            onDismiss = { deletingId = null },
+@Composable
+private fun BalanceHeader(balanceCents: Long, initialCents: Long) {
+    Column(Modifier.padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 20.dp)) {
+        Text(
+            text = formatEuros(balanceCents),
+            style = MaterialTheme.typography.displayMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = stringResource(R.string.history_initial, formatEuros(initialCents)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LinearProgressIndicator(
+            progress = { balanceCents.toFloat() / initialCents },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                .height(8.dp),
+            gapSize = 0.dp,
+            drawStopIndicator = {},
         )
     }
 }
 
 @Composable
-private fun TransactionRow(transaction: VoucherTransaction, onClick: () -> Unit) {
-    val amount = formatEuros(-transaction.spentCents)
-    ClickableRow(onClick) {
-        Text(
-            text = stringResource(
-                if (transaction.isCorrection) R.string.correction_on else R.string.purchase_on,
-                formatDate(transaction.date),
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        Text(
-            text = if (transaction.isCorrection) "+$amount" else amount,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
+private fun TransactionRow(transaction: VoucherTransaction, balanceCents: Long, onClick: () -> Unit) {
+    ClickableRow(onClick, chevron = true) {
+        Column {
+            Text(
+                text = stringResource(if (transaction.isCorrection) R.string.correction else R.string.purchase),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            RowDetail(formatDate(transaction.date))
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = formatChange(-transaction.spentCents),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            RowDetail(stringResource(R.string.history_balance, formatEuros(balanceCents)))
+        }
     }
+}
+
+@Composable
+private fun RowDetail(text: String) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 /** Asks for a confirmation, or says why [transaction] cannot be deleted. */
@@ -108,11 +124,18 @@ fun DeleteTransactionDialog(
         title = { Text(stringResource(title)) },
         text = {
             Text(
-                text = error?.let { stringResource(it.message) } ?: stringResource(
-                    R.string.delete_transaction_text,
-                    formatEuros(item.balanceCents),
-                    formatEuros(item.balanceWith(transaction, 0)),
-                ),
+                text = if (error != null) {
+                    stringResource(
+                        if (transaction.isCorrection) R.string.delete_purchase_first else R.string.delete_correction_first,
+                        stringResource(error.message),
+                    )
+                } else {
+                    stringResource(
+                        R.string.delete_transaction_text,
+                        formatEuros(item.balanceCents),
+                        formatEuros(item.balanceWith(transaction, 0)),
+                    )
+                },
                 style = MaterialTheme.typography.bodyLarge,
             )
         },

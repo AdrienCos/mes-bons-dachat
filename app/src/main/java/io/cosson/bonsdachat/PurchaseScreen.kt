@@ -128,7 +128,7 @@ fun PurchaseScreen(item: VoucherWithTransactions, onSave: (spentCents: Long) -> 
             if (check is PurchaseCheck.Correction) {
                 DeducedAmount(
                     label = stringResource(R.string.correction_of),
-                    amount = "+" + formatEuros(-check.spentCents),
+                    amount = formatChange(-check.spentCents),
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                 )
             } else {

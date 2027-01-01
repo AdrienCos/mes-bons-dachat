@@ -3,8 +3,8 @@ package io.cosson.bonsdachat
 import androidx.annotation.StringRes
 
 enum class HistoryError(@StringRes val message: Int) {
-    SPENT_MISSING(R.string.error_spent_missing),
-    SPENT_ZERO(R.string.error_spent_zero),
+    SPENT_MISSING(R.string.error_amount_missing),
+    SPENT_ZERO(R.string.error_amount_zero),
     BALANCE_BELOW_ZERO(R.string.error_balance_below_zero),
     BALANCE_ABOVE_INITIAL(R.string.error_balance_above_initial_after_change),
 }
