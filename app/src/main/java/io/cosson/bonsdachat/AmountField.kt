@@ -40,11 +40,18 @@ fun deleteDigit(cents: Long?): Long? = cents?.div(10)?.takeIf { it > 0 }
 
 /** Shows an amount that is typed with a [Numpad], to display while the field has the focus. */
 @Composable
-fun AmountField(cents: Long?, label: String, isError: Boolean, onFocusChange: (Boolean) -> Unit) {
+fun AmountField(
+    cents: Long?,
+    label: String,
+    error: String?,
+    onFocusChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    help: String? = null,
+) {
     OutlinedTextField(
         value = cents?.let(::formatForInput).orEmpty(),
         onValueChange = {},
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { onFocusChange(it.isFocused) }
             .semantics { liveRegion = LiveRegionMode.Polite },
@@ -52,7 +59,8 @@ fun AmountField(cents: Long?, label: String, isError: Boolean, onFocusChange: (B
         readOnly = true,
         label = { Text(label) },
         suffix = { Text("€") },
-        isError = isError,
+        supportingText = (error ?: help)?.let { { Text(it) } },
+        isError = error != null,
         singleLine = true,
     )
 }

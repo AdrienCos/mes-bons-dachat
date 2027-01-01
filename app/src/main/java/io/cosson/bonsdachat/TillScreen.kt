@@ -74,7 +74,7 @@ fun TillScreen(
         ) {
             Barcode(item.voucher.number)
             Text(
-                text = item.voucher.number.chunked(4).joinToString(" "),
+                text = groupDigits(item.voucher.number),
                 modifier = Modifier.padding(horizontal = 20.dp),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
